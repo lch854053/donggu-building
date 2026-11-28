@@ -29,7 +29,7 @@ export function saveMapImage(result, colors) {
   const text = (value,x,y,size = 20) => { ctx.fillStyle='#15263b';ctx.font=`${size}px system-ui, sans-serif`;ctx.fillText(value,x,y); };
   text('동구 구역 종합분석',42,56,36);
   text('분석지도 · 전체 결과 · 북쪽 ↑',1010,56,20);
-  [['선택 영역',colors.zone],['건물 윤곽',colors.building],['공개 빈집 위치',colors.vacant]].forEach(([label,color],i) => {
+  [['선택 영역',colors.zone],['표제부 대표점',colors.building],['공개 빈집 위치',colors.vacant]].forEach(([label,color],i) => {
     ctx.fillStyle=color;ctx.fillRect(42+i*230,780,15,15);text(label,66+i*230,794);
   });
   result.cards.forEach(([label,value],i) => text(`${label}: ${value}`,42+(i%3)*457,833+Math.floor(i/3)*32,19));
@@ -41,7 +41,7 @@ export function saveMapImage(result, colors) {
     else line += `${line ? ' ' : ''}${word}`;
   }
   text(line,42,y,16);
-  text('선택 영역 전체 면적 · 도형 위 대표점 기준 · 배경지도 미포함',42,y+25,16);
+  text('선택 영역 전체 면적 · 주소·지번 대표점 기준 · 배경지도 미포함',42,y+25,16);
   canvas.toBlob(blob => {
     if (!blob) { document.getElementById('aa-status').textContent = 'PNG 파일을 생성하지 못했습니다.'; return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

@@ -457,7 +457,7 @@ async function collectByPnu(vworldKey, buildingKey) {
   return [...collected.values()];
 }
 
-async function readDbfHeader(handle) {
+export async function readDbfHeader(handle) {
   const prefix = Buffer.alloc(32);
   await handle.read(prefix, 0, prefix.length, 0);
   const recordCount = prefix.readUInt32LE(4);
@@ -478,7 +478,7 @@ async function readDbfHeader(handle) {
   return { recordCount, headerLength, recordLength, fields };
 }
 
-function dbfText(record, field) {
+export function dbfText(record, field) {
   return record.toString("ascii", field.position, field.position + field.length).replace(/\0/g, "").trim();
 }
 

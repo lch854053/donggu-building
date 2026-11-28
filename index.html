@@ -619,7 +619,7 @@
       <div class="aa-intro">
         <div class="fg-kicker">SPATIAL ANALYSIS</div>
         <h2 id="aa-title">구역 종합분석</h2>
-        <p>지도에서 구역을 지정하고 건물 윤곽, 공개 빈집, 공동주택 현황을 함께 확인하세요.</p>
+        <p>지도에서 구역을 지정하고 건축물대장 표제부, 공개 빈집, 공동주택 현황을 함께 확인하세요.</p>
       </div>
       <div class="aa-tools" role="group" aria-label="구역 설정">
         <button class="ghost" id="aa-polygon" aria-pressed="false">다각형 그리기</button>
@@ -635,7 +635,7 @@
       <div class="aa-workspace">
         <div class="aa-map-panel">
           <div id="aa-map" aria-label="분석 구역 지정 지도"></div>
-          <div class="aa-legend"><span>선택 영역</span><span>건물 윤곽</span><span>공개 빈집 위치</span></div>
+          <div class="aa-legend"><span>선택 영역</span><span>표제부 대표점</span><span>공개 빈집 위치</span></div>
         </div>
         <aside class="aa-dashboard" aria-label="분석 대시보드">
           <h3>핵심 지표</h3>
@@ -650,9 +650,9 @@
         <p class="aa-note" id="aa-sources"></p>
         <div class="aa-section-head"><h4>동구 전체와 비교</h4><button class="ghost" id="aa-compare">동구 기준 불러오기</button></div>
         <div id="aa-comparison" class="aa-scroll" aria-live="polite"></div>
-        <div class="aa-section-head"><h4>건축물 윤곽 목록</h4><label>검색 <input id="aa-search" type="search" placeholder="지번·용도·PNU 등"></label></div>
+        <div class="aa-section-head"><h4>건축물대장 표제부 목록</h4><label>검색 <input id="aa-search" type="search" placeholder="지번·용도·PNU 등"></label></div>
         <div class="aa-section-head"><p id="aa-filter"></p><button class="ghost" id="aa-unfilter" hidden>필터 해제</button></div>
-        <p class="aa-note">층수·구조는 윤곽 자료에 확인된 표제부 값을 보완합니다. 개별 윤곽과 연결하지 못한 경우에는 필지 표제부를 별도로 확인할 수 있습니다.</p>
+        <p class="aa-note">같은 주소의 표제부를 개별 PK로 집계합니다. 대표점은 개별 건물의 위치가 아닙니다.</p>
         <div id="aa-buildings" class="aa-scroll"></div>
         <div id="aa-registry" class="aa-scroll" aria-live="polite" hidden></div>
         <div class="aa-pages"><button class="ghost" id="aa-prev">이전</button><span id="aa-page" aria-live="polite"></span><button class="ghost" id="aa-next">다음</button></div>
@@ -1557,7 +1557,7 @@ function dStatus(html){
   el.innerHTML = html; el.style.display = html ? "block" : "none";
 }
 
-async function runDetail(){
+async function runDetail(registrySelection){
   const raw = document.getElementById("dInput").value.trim();
   if(!raw){ dStatus('<span class="badge warn">주소를 입력하세요</span>'); return; }
   const btn = document.getElementById("dRunBtn"); btn.disabled = true;
@@ -1566,6 +1566,16 @@ async function runDetail(){
   Object.keys(D_CACHE).forEach(k=>delete D_CACHE[k]);
   dStatus('<span class="d-spin">주소 검색 중…</span>');
   try{
+    if(registrySelection?.pk){
+      const {registryParcelParams} = await import('./area-analysis.js');
+      const params = registryParcelParams(registrySelection.pnu);
+      if(!params) throw new Error('정확한 필지 식별자가 없어 표제부를 다시 조회할 수 없습니다.');
+      const response = await fetchBuilding(params);
+      if(response.error) throw new Error(response.error);
+      const exact = response.titles.filter(t=>t.mgmBldrgstPk === registrySelection.pk);
+      if(exact.length !== 1) throw new Error('선택한 PK의 최신 표제부를 확인하지 못했습니다.');
+      D_CAND=params; D_TITLES=exact; D_LDA=null; dStatus(''); renderDetail(); return;
+    }
     if(!HJ) await loadHaengjeong();   // 행정동 표시용 매핑 보장 로드 (내부 if(HJ) 가드)
     const wantDong = extractDong(raw);
     const query = cleanForSearch(raw);
@@ -5309,11 +5319,11 @@ function switchMapSubtab(which){
   if(which === "general") initMapTab();
   else if(which === "figure") initFigureGroundMap();
   else import('./area-analysis-ui.js').then(({openAnalysis}) => {
-    if(MAP_SUBTAB === 'analysis') openAnalysis({center: MAP_CENTER, zoom: MAP_DEFAULT_ZOOM, registry: fetchBuilding, detail: address => {
+    if(MAP_SUBTAB === 'analysis') openAnalysis({center: MAP_CENTER, zoom: MAP_DEFAULT_ZOOM, detail: (address, pk, pnu) => {
       switchTab('building');
       switchBuildingSubtab('detail');
       document.getElementById('dInput').value = address;
-      runDetail();
+      runDetail({pk,pnu});
     }});
   }).catch(() => { document.getElementById('aa-status').textContent = '분석 도구를 불러오지 못했습니다. 메뉴를 다시 선택해 주세요.'; });
 }

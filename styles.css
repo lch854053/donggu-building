@@ -671,3 +671,5 @@
   .reb-dot.c2{background:#5c7f42}
   .reb-dot.c3{background:#8b5e83}
   .reb-note{margin-top:8px}
+
+.aa-title-marker{display:grid;place-items:center;border-radius:50%;background:#17664f;color:white;border:2px solid white;font-weight:700;box-shadow:0 1px 4px #0004}
