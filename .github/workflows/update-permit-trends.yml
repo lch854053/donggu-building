@@ -36,6 +36,7 @@ jobs:
             file="permit-trends-$source.json"
             if [ -f "$file" ]; then git add -- "$file"; fi
           done
+          if [ -d data/permit-snapshots ]; then git add -- data/permit-snapshots/; fi
           if ! git diff --cached --quiet; then
             git commit -m 'chore: refresh Donggu permit trends'
             git pull --rebase origin "$GITHUB_REF_NAME"

@@ -2,6 +2,7 @@ import { readFile, writeFile, rename } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { sources, collectPermitDong, permitEvents } from '../permit-trends.js';
 import { unwrapGov } from '../api/_lib/govapi.js';
+import { archivePermitPublication } from './permit-snapshot.js';
 
 const mapping = JSON.parse(await readFile(new URL('../haengjeong.json', import.meta.url), 'utf8'));
 const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())].sort();
@@ -44,7 +45,9 @@ for (const source of Object.keys(sources)) {
     if (!events.length) throw new Error('공개할 이력이 없어 기존 자료를 유지합니다.');
     const file = new URL(`../permit-trends-${source}.json`, import.meta.url);
     const temp = new URL(`${file.href}.tmp`);
-    await writeFile(temp, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), events }) + '\n');
+    const publication = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), events }) + '\n';
+    await writeFile(temp, publication);
+    await archivePermitPublication(new URL('../data/permit-snapshots/', import.meta.url), source, publication);
     await rename(temp, file);
     console.log(`${source}: 법정동 ${dongs.length}곳, 이력 ${events.length}건`);
   } catch (error) {
