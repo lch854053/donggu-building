@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="wrap">
@@ -480,23 +480,31 @@
       <button class="b-subtab" type="button" data-permit-source="housing" aria-pressed="false">주택 인허가</button>
     </div>
     <div class="permit-panel">
-      <h2 id="pt-heading">건축·주택 인허가 동향</h2>
+      <h2 id="pt-heading">건축인허가 동향</h2>
       <p>매주 수집한 인허가 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
       <form id="pt-form" class="permit-controls">
-        <label>시작일<input id="pt-start" type="date" required></label>
-        <label>종료일<input id="pt-end" type="date" required></label>
-        <button class="btn" type="submit">이력 조회</button>
+        <label>연도<select id="pt-year"></select></label>
+        <label>행정동<select id="pt-dong"><option value="">전체 행정동</option></select></label>
+        <label>주용도<select id="pt-use"><option value="">전체 용도</option></select></label>
       </form>
-      <p id="pt-status" role="status">기간을 선택해 조회하세요.</p>
+      <p id="pt-status" role="status"></p>
       <div id="pt-results" hidden>
         <dl id="pt-summary" class="permit-summary"></dl>
-        <h3>행정동별 이력 건수</h3>
-        <ul id="pt-chart" class="permit-chart"></ul>
-        <div class="permit-controls"><h3>상세 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
-        <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
-          <table><thead><tr><th scope="col">일자</th><th scope="col">행정동</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">원본 구분</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
+        <section class="permit-section"><h3>월별 인허가 추이</h3><div id="pt-trend"></div><details><summary>월별 수치 보기</summary><div id="pt-months" class="permit-table"></div></details></section>
+        <div class="permit-section permit-breakdown">
+          <section><h3>주용도별 현황</h3><div id="pt-uses"></div></section>
+          <section><h3 id="pt-kind-heading">건축행위별 현황</h3><ul id="pt-kinds" class="permit-chart"></ul></section>
         </div>
-        <div class="permit-controls"><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
+        <section class="permit-section"><h3 id="pt-dong-heading">행정동별 건축허가 현황</h3>
+        <ul id="pt-chart" class="permit-chart"></ul>
+        </section>
+        <section class="permit-section">
+        <div class="permit-controls permit-detail-head"><h3 id="pt-detail-heading">최근 인허가</h3><button id="pt-all" type="button" aria-expanded="false">전체 목록 보기</button><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
+        <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
+          <table><thead><tr><th scope="col">일자</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">구분</th><th scope="col">주용도</th><th scope="col">연면적</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
+        </div>
+        <div class="permit-controls" id="pt-pager" hidden><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
+        </section>
       </div>
     </div>
   </section>
@@ -682,7 +690,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=3"></script>
+<script type="module" src="permit-trends-ui.js?v=4"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)
@@ -2142,6 +2150,7 @@ function switchTab(which){
     document.getElementById("tab-btn-"+t).classList.toggle("active", t===which);
   }
   if(which==="building") switchBuildingSubtab(B_SUBTAB);
+  if(which==="permits") document.getElementById('tab-permits').dispatchEvent(new Event('permit-open'));
   if(which==="stats") initStatsTab();
   if(which==="map") switchMapSubtab(MAP_SUBTAB);
 }

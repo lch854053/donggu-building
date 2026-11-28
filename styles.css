@@ -42,6 +42,32 @@
   .permit-table table{width:100%;min-width:630px}
   .permit-table a{color:var(--accent-deep)}
   .permit-panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .permit-panel{background:#fff;border-color:#dce2e8;color:#15263b;min-width:0}
+  .permit-panel h2{font-size:clamp(24px,3vw,34px);line-height:1.2}
+  .permit-panel h3{font-size:clamp(17px,2vw,22px)}
+  .permit-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .permit-summary div{background:#fff;border:1px solid #dce2e8;border-radius:12px;padding:clamp(10px,2vw,20px);min-width:0}
+  .permit-summary dt{color:var(--ink-soft)}
+  .permit-summary dd{font-size:clamp(18px,4vw,34px);overflow-wrap:anywhere}
+  .permit-summary small{font-size:.55em;font-weight:500}
+  .permit-summary .permit-change{font-size:clamp(11px,1.5vw,14px);font-weight:500;color:var(--ink-soft)}
+  .permit-summary .permit-change.up{color:#217149}.permit-summary .permit-change.down{color:#a4322f}
+  .permit-section{border-top:1px solid #dce2e8;padding-block:22px;margin-top:8px}
+  .permit-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+  .permit-chart{max-width:none}
+  #pt-kinds li{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;margin-block:9px}
+  #pt-kinds meter{grid-column:1/-1;grid-row:2}
+  #pt-trend svg{width:100%;height:auto;display:block;margin-top:10px}
+  #pt-trend text{font-size:13px;fill:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .permit-legend{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin-block:8px 16px;font-size:13px}
+  .permit-legend li{display:flex;align-items:center;gap:6px}
+  .permit-legend span{width:10px;height:10px;border-radius:50%;flex:none}
+  .permit-ring{width:min(72%,240px);aspect-ratio:1;margin:18px auto;display:grid;place-items:center;border-radius:50%}
+  .permit-ring::after{content:'';width:57%;aspect-ratio:1;border-radius:50%;background:#fff}
+  .permit-detail-head h3{margin-right:auto}
+  .permit-panel [hidden]{display:none}
+  #pt-months table{min-width:0}
+  @media(max-width:620px){.permit-breakdown{grid-template-columns:minmax(0,1fr);gap:12px}.permit-controls select{max-width:100%;min-height:38px}.permit-controls label{max-width:100%}#pt-trend text{font-size:17px}}
   body{
     font-family:var(--sans);
     background:var(--paper);

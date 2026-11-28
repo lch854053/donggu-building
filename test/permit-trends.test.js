@@ -13,6 +13,16 @@ test('only valid calendar dates qualify', () => {
   for (const input of ['20230229', '00000000', '202401', '2024-13-01']) assert.equal(permitDate(input), '');
 });
 
+test('confirmed permit use and positive total floor area are published', () => {
+  const events = permitEvents('arch', [
+    { bjd: '10100', row: { archPmsDay: '20240101', mainPurpsCdNm: ' 업무시설 ', totArea: '2834.01' } },
+    { bjd: '10100', row: { archPmsDay: '20240102', totArea: '0' } },
+  ], {}, '2024-01-01', '2024-12-31');
+  assert.equal(events[1].use, '업무시설');
+  assert.equal(events[1].area, 2834.01);
+  assert.equal(events[0].area, undefined);
+});
+
 test('building stages have inclusive bounds and do not count scheduled dates', () => {
   const bjd = '10100';
   const row = { mgmPmsrgstPk: 123, platGbCd: '0', bun: '4', ji: '2', archGbCdNm: '증축', archPmsDay: '20240101', stcnsSchedDay: '20240201', useAprDay: '20241231' };

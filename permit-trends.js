@@ -34,7 +34,11 @@ export function permitEvents(source, records, mapping, start, end) {
       const day = fields.map(key => permitDate(row[key])).find(Boolean);
       if (!day || day < start || day > end) continue;
       const key = JSON.stringify([identity, bjd, row.platGbCd, parcel, address, kind, stage, day]);
-      events.set(key, { day, dong, address, stage, kind });
+      const area = Number(row.totArea);
+      events.set(key, { day, dong, address, stage, kind, ...(source !== 'demol' && {
+        use: String(row.mainPurpsCdNm || '').trim(),
+        ...(Number.isFinite(area) && area > 0 && { area }),
+      }) });
     }
   }
   return [...events.values()].sort((a, b) => b.day.localeCompare(a.day) || a.address.localeCompare(b.address, 'ko'));
