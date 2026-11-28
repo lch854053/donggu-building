@@ -36,7 +36,7 @@ export function permitEvents(source, records, mapping, start, end) {
       const key = JSON.stringify([identity, bjd, row.platGbCd, parcel, address, kind, stage, day]);
       const area = Number(row.totArea);
       events.set(key, { day, dong, address, stage, kind, ...(source !== 'demol' && {
-        use: String(row.mainPurpsCdNm || '').trim(),
+        use: String(row.mainPurpsCdNm || '').trim() || (source === 'housing' ? String(row.purpsCdNm || '').trim() : ''),
         ...(Number.isFinite(area) && area > 0 && { area }),
       }) });
     }

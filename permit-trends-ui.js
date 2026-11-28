@@ -1,4 +1,4 @@
-import { sources, filterPermitPublication } from './permit-trends.js?v=4';
+import { sources, filterPermitPublication } from './permit-trends.js?v=5';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
@@ -69,7 +69,7 @@ function renderPage() {
 }
 
 const number = n => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
-const colors = ['#377dd3', '#32845d', '#ca6639', '#ad8023', '#7863a2', '#527280'];
+const colors = ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--err)', 'var(--ink-soft)', 'var(--mute)'];
 
 function renderSummary(source, previous) {
   const byStage = new Map();
@@ -85,12 +85,17 @@ function renderSummary(source, previous) {
   metrics.push([sourceKey === 'arch' ? '허가 연면적 (확인분)' : '승인 연면적 (확인분)', area(rows), area(previous), '㎡']);
   el('summary').replaceChildren(...metrics.map(([label, value, prior, unit]) => {
     const group = element('div');
-    const total = element('dd', value == null ? '미수집' : number(value));
-    if (value != null) total.append(element('small', ` ${unit}`));
+    group.className = 'st-card';
+    const labelNode = element('dt', label);
+    labelNode.className = 'st-name';
+    const total = element('dd');
+    total.className = 'st-latest';
+    total.append(element('b', value == null ? '미수집' : number(value)));
+    if (value != null) total.append(element('span', unit));
     const change = value != null && prior > 0 ? (value - prior) / prior * 100 : null;
     const note = element('dd', change == null ? '전년 동기 비교 불가' : `전년 동기 대비 ${change > 0 ? '+' : ''}${change.toFixed(1)}%`);
     note.className = `permit-change ${change > 0 ? 'up' : change < 0 ? 'down' : ''}`;
-    group.append(element('dt', label), total, note);
+    group.append(labelNode, total, note);
     return group;
   }));
 }
@@ -140,7 +145,7 @@ function trend(stages, monthCount) {
   }
   for (let i = 0; i <= 4; i++) {
     const n = max * i / 4;
-    chart.append(svg('line', { x1: 48, x2: 720, y1: y(n), y2: y(n), stroke: '#dfe5eb', 'stroke-dasharray': '4 4' }));
+    chart.append(svg('line', { x1: 48, x2: 720, y1: y(n), y2: y(n), stroke: 'var(--line)', 'stroke-dasharray': '4 4' }));
     text(number(n), 23, y(n) + 4);
   }
   const legend = element('ul');
@@ -148,7 +153,7 @@ function trend(stages, monthCount) {
   series.forEach(({ label, values }, i) => {
     const color = colors[i];
     chart.append(svg('polyline', { points: values.map((n, j) => `${x(j)},${y(n)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': ['', '6 3', '2 3'][i] }));
-    values.forEach((n, j) => chart.append(svg('circle', { cx: x(j), cy: y(n), r: 4, fill: color, stroke: '#fff' })));
+    values.forEach((n, j) => chart.append(svg('circle', { cx: x(j), cy: y(n), r: 4, fill: color, stroke: 'var(--card)' })));
     legend.append(legendItem(label, color));
   });
   for (let i = 0; i < monthCount; i++) text(`${i + 1}월`, x(i), 224);
