@@ -165,28 +165,6 @@ function distribution(title, rows, empty, tone = name => name === '미확인' ? 
   return chart;
 }
 
-function printReport(result, content, coverage) {
-  const report = node('article', null, 'area-print-report');
-  const {shape, today} = result;
-  const coordinates = ([lng, lat]) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-  const [west, south, east, north] = selectionBounds(shape);
-  const selection = shape.type === 'circle'
-    ? `원형 · 반경 ${number(shape.radius)} m · 중심 ${coordinates(shape.center)}`
-    : `다각형 · 꼭짓점 ${shape.points.length}개 · 범위 ${coordinates([west, south])} ~ ${coordinates([east, north])}`;
-  report.append(node('h1', '광주 동구 구역 종합분석 리포트'),
-    node('p', `조회일 ${today.toLocaleDateString('ko-KR')} · ${selection}`, 'area-print-meta'),
-    ...content.map(el => el.cloneNode(true)));
-  const sources = node('section', null, 'area-print-sources');
-  const list = node('ul');
-  coverage.forEach(source => list.append(node('li', source)));
-  sources.append(node('h2', '데이터 출처 및 집계 범위'), list);
-  report.append(sources);
-  document.querySelector('.area-print-report')?.remove();
-  document.body.append(report);
-  window.addEventListener('afterprint', () => report.remove(), {once:true});
-  window.print();
-}
-
 function renderResult(container, result, status) {
   const summary = resultSummary(result);
   const grid = node('dl', null, 'area-metrics');
@@ -218,11 +196,37 @@ function renderResult(container, result, status) {
     catch (err) { status.textContent = err.message; }
   };
   download.disabled = !result.buildings && !result.vacant && !result.apt && !result.demolished;
-  const pdf = node('button', 'PDF 리포트 내보내기', 'area-pdf');
+  const pdf = node('button', 'PDF 리포트 다운로드', 'area-pdf');
   pdf.type = 'button';
   pdf.disabled = download.disabled;
-  pdf.onclick = () => printReport(result, content, summary.coverage);
-  exports.append(download, pdf, node('p', '인쇄 창에서 ‘PDF로 저장’을 선택하세요.', 'area-chart-note'));
+  const pdfStatus = node('p', '', 'area-chart-note');
+  pdfStatus.setAttribute('role', 'status');
+  pdf.onclick = async () => {
+    pdf.disabled = true;
+    pdfStatus.textContent = '구역 지도와 분석 결과로 PDF를 만드는 중입니다…';
+    try {
+      const {buildAreaPdf} = await import('./map-area-report.js');
+      const blob = await buildAreaPdf(result, {
+        method, coverage:summary.coverage,
+        metrics:summary.metrics.map(([label, value, unit, partial]) => [label, metricValue(value, unit, partial)]),
+        charts:[['건축물 노후도 분포', summary.ages?.map((count, i) => [ageLabels[i], count, {3:'#ce914f', 4:'#b06250', 5:'#818991'}[i]]) ?? []],
+          ...summary.categories.map(([label, rows]) => [`${label} 분포`, rows.map(([name, count]) => [name, count, name === '미확인' ? '#818991' : null])])],
+      });
+      if (!pdf.isConnected || container.hidden) return;
+      const url = URL.createObjectURL(blob);
+      const link = node('a');
+      link.href = url;
+      link.download = `구역_종합분석_${result.today.toISOString().slice(0, 10)}.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      pdfStatus.textContent = 'PDF 다운로드를 시작했습니다.';
+    } catch {
+      pdfStatus.textContent = 'PDF를 만들지 못했습니다. 다시 시도해 주세요.';
+    } finally { pdf.disabled = false; }
+  };
+  exports.append(download, pdf, pdfStatus);
   container.replaceChildren(...content, sources, exports);
   container.hidden = false;
 }

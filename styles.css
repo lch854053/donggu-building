@@ -670,21 +670,3 @@
 .area-exports p{flex-basis:100%;text-align:center;margin-top:0}
 .area-panel .area-pdf{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff}
 .area-chart-note{margin-top:8px;color:var(--ink-soft);font-size:12px;line-height:1.5}
-.area-print-report{display:none}
-
-@media print{
-  @page{size:A4;margin:15mm}
-  body:has(>.area-print-report){display:block!important;min-height:0!important;margin:0!important;background:#fff!important}
-  body:has(>.area-print-report)>:not(.area-print-report){display:none!important}
-  .area-print-report{display:block;color:var(--ink);font-size:11pt;line-height:1.45;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .area-print-report h1{font-size:21pt;margin-bottom:4mm}
-  .area-print-meta,.area-print-report .area-method{color:var(--ink-soft);font-size:10pt}
-  .area-print-report .area-metrics{break-inside:avoid}
-  .area-print-report .area-chart{padding:4mm 0;margin-top:2mm}
-  .area-print-report .area-chart h3{break-after:avoid;margin-bottom:2mm;font-size:12pt}
-  .area-print-report .area-bar-row{break-inside:avoid;margin-top:1.5mm;font-size:9pt}
-  .area-print-report .area-bar-track{height:2.5mm}
-  .area-print-sources{margin-top:4mm}
-  .area-print-sources h2{font-size:12pt;break-after:avoid}
-  .area-print-sources ul{padding-left:5mm;font-size:9pt}
-}
