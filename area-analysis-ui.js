@@ -216,7 +216,11 @@ export function openAnalysis(config) {
     const known = full.map(households).filter(n => n != null);
     const dateText = [...new Set((dates || []).map(r => r.baseDate).filter(Boolean))].join(', ') || UNKNOWN;
     const backfilled = records.rows.filter(r => r.feature.registryFields?.length).length;
-    const sources = `건물: ${manifest.source} (${manifest.sourceDate || '기준일 미확인'}, 파일 생성 ${manifest.generatedAt || UNKNOWN}) · ${supplement ? `${supplement.source} 층수·구조 보완 ${fmt(backfilled)}동 (수집일 ${supplement.collectedAt.slice(0,10)}, 동일 필지·승인연도·용도로 양쪽에서 유일한 주건축물 매칭${supplement.failedCodes?.length ? `, ${supplement.failedCodes.length}개 법정동 수집 실패` : ''})` : '표제부 보완 자료 없음 또는 윤곽 버전 불일치'} · 빈집: 기존 공개 위치 자료 (목록 기준일 ${dateText}, 위치 자료 별도 기준일 미확인) · 공동주택: 기존 K-APT·공개자료·보완 단지 위치 자료 (기준일 미확인)`;
+    const registryDates = [...new Set(records.rows.map(r => {
+      const code = normalizedPnu(r.feature.properties.pnu)?.slice(5,10);
+      return (supplement?.districtDates?.[code] || supplement?.collectedAt)?.slice(0,10);
+    }).filter(Boolean))].sort();
+    const sources = `건물: ${manifest.source} (${manifest.sourceDate || '기준일 미확인'}, 파일 생성 ${manifest.generatedAt || UNKNOWN}) · ${supplement ? `${supplement.source} 층수·구조 보완 ${fmt(backfilled)}동 (수집일 ${registryDates.join(', ') || supplement.collectedAt.slice(0,10)}, 동일 필지·승인연도·용도로 양쪽에서 유일한 주건축물 매칭${supplement.failedCodes?.length ? `, ${supplement.failedCodes.length}개 법정동 수집 실패` : ''})` : '표제부 보완 자료 없음 또는 윤곽 버전 불일치'} · 빈집: 기존 공개 위치 자료 (목록 기준일 ${dateText}, 위치 자료 별도 기준일 미확인) · 공동주택: 기존 K-APT·공개자료·보완 단지 위치 자료 (기준일 미확인)`;
     const cards = [
       ['분석 대상 면적', measure(area)], ['건축물 윤곽', unit(s.total, '동')],
       ['30년 이상', unit(s.older30, '동'), '30'], ['30년 이상 비율', unit(s.ratio30, '%', 1)],

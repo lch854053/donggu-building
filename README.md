@@ -124,3 +124,5 @@ Figure-Ground의 구조 모드는 D199 건축물대장의 `건축물구조명` �
 ## 배포
 
 정적 파일과 `api/*`를 함께 Vercel에 배포합니다. 운영 환경에도 `.env.example`의 필수 키를 등록해야 합니다.
+
+구역 분석 표제부를 법정동별로 갱신하려면 `AREA_REGISTRY_CODES=10900 node scripts/update-area-registry.mjs`를 실행합니다. 지정하지 않은 법정동의 스냅샷은 그대로 유지됩니다.
