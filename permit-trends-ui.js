@@ -1,4 +1,4 @@
-import { sources, permitDate, permitEvents, collectPermitDong, retryPermitDongs } from './permit-trends.js';
+import { sources, permitDate, filterPermitPublication } from './permit-trends.js?v=2';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
@@ -72,61 +72,23 @@ form.addEventListener('submit', async event => {
     return;
   }
   for (const control of form.elements) control.disabled = true;
-  status.textContent = '행정동 매핑을 불러오는 중…';
+  status.textContent = '최근 수집 자료를 불러오는 중…';
   try {
-    const response = await fetch('/haengjeong.json');
+    const response = await fetch(`/permit-trends-${key}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error();
-    const mapping = await response.json();
-    const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())];
-    if (!dongs.length) throw new Error();
-    const records = [], failures = [];
-    const pagesByDong = new Map();
-    let cursor = 0, done = 0;
-    const progress = () => { status.textContent = `${source.label} 조회 중 · 법정동 ${done}/${dongs.length}`; };
-    const collect = async bjd => {
-      if (!pagesByDong.has(bjd)) pagesByDong.set(bjd, new Map());
-      const pages = pagesByDong.get(bjd);
-      const items = await collectPermitDong(async pageNo => {
-        if (pages.has(pageNo)) return pages.get(pageNo);
-        const { ok, data, status: httpStatus } = await apiRetry(source.endpoint, {
-          op: source.op, sigunguCd: SIGUNGU_NEW, bjdongCd: bjd, numOfRows: 100, pageNo,
-        }, { retries: 1 });
-        if (!ok || !data || data.error) {
-          throw Object.assign(new Error('인허가 API 오류'), { retryable: RETRYABLE_STATUS.has(httpStatus) });
-        }
-        pages.set(pageNo, data);
-        return data;
-      });
-      pagesByDong.delete(bjd);
-      for (const row of items) records.push({ row, bjd });
-    };
-    progress();
-    await Promise.all(Array.from({ length: 4 }, async () => {
-      while (cursor < dongs.length) {
-        const bjd = dongs[cursor++];
-        try {
-          await collect(bjd);
-        } catch (error) {
-          failures.push({ bjd, retryable: error.retryable });
-        }
-        done++;
-        progress();
-      }
-    }));
-    const failed = await retryPermitDongs(failures, collect, bjd => {
-      status.textContent = `${source.label} · 응답 오류가 발생한 법정동 재조회 중 (${bjd})`;
-    });
-    rows = permitEvents(key, records, mapping, start, end);
-    const coverage = failed.length ? `부분 조회 · 법정동 ${failed.length}/${dongs.length}곳 실패 (${failed.sort().join(', ')})` : '전체 법정동 조회 완료';
+    const data = await response.json();
+    rows = filterPermitPublication(data, start, end);
+    const updatedAt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(data.updatedAt));
+    const coverage = `마지막 정상 수집일 ${updatedAt}`;
     report = { start, end, source: source.label, coverage };
-    status.textContent = `${start} ~ ${end} · ${source.label} · ${coverage} · ${rows.length ? `${rows.length.toLocaleString('ko-KR')}건` : (failed.length ? '조회된 범위에 이력 없음' : '기간 내 이력 없음')}. 같은 사업의 단계별 이력은 각각 집계됩니다.`;
+    status.textContent = `${start} ~ ${end} · ${source.label} · ${coverage} · ${rows.length ? `${rows.length.toLocaleString('ko-KR')}건` : '수집 자료에 해당 기간 이력 없음'}. 같은 사업의 단계별 이력은 각각 집계됩니다.`;
     if (!rows.length) return;
     page = 1;
     renderSummary(source);
     renderPage();
     el('results').hidden = false;
   } catch {
-    status.textContent = '조회에 실패했습니다. 잠시 후 다시 시도하세요.';
+    status.textContent = '공개된 수집 자료를 불러오지 못했습니다. 최초 수집이 완료되지 않았거나 자료를 읽을 수 없는 상태입니다.';
   } finally {
     for (const control of form.elements) control.disabled = false;
   }

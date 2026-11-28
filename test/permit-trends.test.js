@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectPermitDong, permitDate, permitEvents, retryPermitDongs } from '../permit-trends.js';
+import { collectPermitDong, permitDate, permitEvents, retryPermitDongs, filterPermitPublication } from '../permit-trends.js';
+
+test('published data filters inclusively and invalid data does not look like zero results', () => {
+  const events = [{ day: '2024-01-02' }, { day: '2024-01-01' }, { day: '2023-12-31' }];
+  assert.deepEqual(filterPermitPublication({ version: 1, updatedAt: '2024-01-03T00:00:00Z', events }, '2024-01-01', '2024-01-02'), events.slice(0, 2));
+  assert.throws(() => filterPermitPublication({ events }, '2024-01-01', '2024-01-02'));
+});
 
 test('only valid calendar dates qualify', () => {
   assert.equal(permitDate(20240229), '2024-02-29');
