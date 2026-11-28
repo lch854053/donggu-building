@@ -661,4 +661,10 @@
 .area-bar{display:block;height:100%;border-radius:5px;background:#7195b5}
 .area-bar-3{background:#ce914f}.area-bar-4{background:#b06250}.area-bar-5{background:#818991}
 .area-sources{margin-top:10px}.area-sources summary{cursor:pointer}.area-sources ul{padding-left:20px}
+.area-breakdown{border-bottom:1px solid var(--line);padding:8px 0;margin-top:0}
+.area-breakdown summary,.area-building-popup dt{font-weight:600;color:var(--ink)}
+.area-breakdown dl{margin:4px 0 0}
+.area-breakdown dl>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.area-breakdown dd{white-space:nowrap;font-variant-numeric:tabular-nums}
+.area-building-popup{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
 .area-panel .area-download{display:block;margin:14px auto 0}

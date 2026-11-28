@@ -1,4 +1,4 @@
-import { ageCounts, ageLabels, distance, intersects, polygonIsValid, recentDemolition, selectRows, selectionBounds } from './map-area-data.js';
+import { ageCounts, ageLabels, buildingCategory, categoryCounts, distance, intersects, polygonIsValid, recentDemolition, selectRows, selectionBounds } from './map-area-data.js';
 
 const dir = '/data/figure-ground/';
 const lngLat = ({lng, lat}) => [lng, lat];
@@ -6,6 +6,7 @@ const latLng = ([lng, lat]) => [lat, lng];
 const pnuKey = pnu => String(pnu || '').replace(/^12210/, '29110');
 const number = n => n.toLocaleString('ko-KR');
 const shapeStyle = {color:'#3075ba', weight:3, dashArray:'8 6', fillOpacity:0.22, interactive:false};
+const buildingDimensions = [['structure', '주구조'], ['purpose', '주용도']];
 
 async function json(path, signal) {
   const res = await fetch(path, {signal});
@@ -101,7 +102,8 @@ function resultSummary(result) {
     apt ? '공동주택 지도 데이터 · 오피스텔 제외' : '공동주택 조회 실패',
     demolished ? `철거·멸실관리대장 · 일반지번만 조회 · 좌표 미확인 ${number(demolished.missing)}건 제외${demolished.failed ? ` · ${demolished.failed}개 조회 구간 실패` : ''}` : '철거·멸실 조회 실패',
   ];
-  return {ages, coverage, metrics:[
+  const categories = buildings ? buildingDimensions.map(([key, label]) => [label, categoryCounts(buildings.hits, key)]) : [];
+  return {ages, coverage, categories, metrics:[
     ['전체 건축물', buildings?.hits.length, '동', buildings?.failed],
     ['30년 이상 노후 건축물', old, '동', buildings?.failed],
     ['노후 건축물 비율', known ? (old / known * 100).toFixed(1) : null, '%', buildings?.failed],
@@ -136,7 +138,9 @@ function exportResult(result, summary) {
     ...summary.metrics.map(([label, value, unit, partial]) => [label, metricValue(value, unit, partial)])]);
   add('구역 좌표', [['경도', '위도'], ...(shape.points || [shape.center])]);
   if (summary.ages) add('노후도 분포', [['구간', '동'], ...ageLabels.map((label, i) => [label, summary.ages[i]])]);
-  if (buildings) add('건축물', [['ID', 'PNU', '용도', '승인연도', '경도', '위도'], ...pointRows(buildings.hits, r => [r.id, r.properties?.pnu, r.properties?.purpose, r.properties?.year])]);
+  for (const [label, counts] of summary.categories) add(`${label} 분포`, [[label, '동'], ...counts]);
+  if (buildings) add('건축물', [['ID', 'PNU', ...buildingDimensions.map(([, label]) => label), '승인연도', '경도', '위도'],
+    ...pointRows(buildings.hits, r => [r.id, r.properties?.pnu, ...buildingDimensions.map(([key]) => buildingCategory(r.properties, key)), r.properties?.year])]);
   if (vacant) add('빈집', [['PNU', '지번', '등급', '경도', '위도'], ...pointRows(vacant, r => [r.pnu, r.jibun, r.grade])]);
   if (apt) add('공동주택', [['PNU', '단지', '구분', '경도', '위도'], ...pointRows(apt, r => [r.pnu, r.complexNm, r.kind])]);
   if (demolished) add('철거·멸실', [['PNU', '지번', '구분', '멸실일', '철거종료일', '철거시작일', '경도', '위도'], ...pointRows(demolished.hits, r => [r.pnu, r.platPlc, r.demolGb, r.extngDay, r.endDay, r.strtDay])]);
@@ -166,6 +170,22 @@ function renderResult(container, result, status) {
       chart.append(row);
     }
   } else chart.append(node('p', '건축물 데이터를 불러오지 못했습니다.'));
+  const breakdowns = summary.categories.map(([label, counts]) => {
+    const section = node('details', null, 'area-sources area-breakdown');
+    section.append(node('summary', `${label} 분포`));
+    if (label === '주용도') section.append(node('p', '건축물 종류는 지도 데이터의 주용도 분류를 따릅니다. 기타에는 미분류 자료가 포함될 수 있습니다.'));
+    if (!counts.length) section.append(node('p', '선택 구역에 집계된 건축물이 없습니다.'));
+    else {
+      const list = node('dl');
+      for (const [name, count] of counts) {
+        const row = node('div');
+        row.append(node('dt', name), node('dd', `${number(count)}동`));
+        list.append(row);
+      }
+      section.append(list);
+    }
+    return section;
+  });
   const sources = node('details', null, 'area-sources');
   sources.open = !result.buildings || !result.vacant || !result.apt || !result.demolished || !!result.buildings?.failed || !!result.demolished?.failed || !!result.demolished?.missing;
   sources.append(node('summary', '데이터 출처 및 집계 범위'));
@@ -179,7 +199,7 @@ function renderResult(container, result, status) {
     catch (err) { status.textContent = err.message; }
   };
   download.disabled = !result.buildings && !result.vacant && !result.apt && !result.demolished;
-  container.replaceChildren(node('p', method, 'area-method'), grid, chart, sources, download);
+  container.replaceChildren(node('p', method, 'area-method'), grid, chart, ...breakdowns, sources, download);
   container.hidden = false;
 }
 
@@ -194,11 +214,19 @@ export function mountAreaPanel(api) {
   const drawing = L.layerGroup().addTo(map);
   const footprintPane = map.createPane('areaFootprints');
   footprintPane.style.zIndex = '390'; // Above the basemap, below the selection outline.
-  footprintPane.style.pointerEvents = 'none';
   const matches = L.geoJSON(null, {
-    pane:'areaFootprints', renderer:L.canvas({pane:'areaFootprints'}), interactive:false,
+    pane:'areaFootprints', renderer:L.canvas({pane:'areaFootprints'}), bubblingMouseEvents:false,
     filter:feature => ['Polygon', 'MultiPolygon'].includes(feature.geometry?.type),
     style:{color:'#164365', weight:1, opacity:0.95, fillColor:'#77c5ff', fillOpacity:0.75},
+    onEachFeature(feature, layer) {
+      layer.bindPopup(() => {
+        const details = node('dl', null, 'area-building-popup');
+        for (const [key, label] of buildingDimensions) {
+          details.append(node('dt', label), node('dd', buildingCategory(feature.properties, key)));
+        }
+        return details;
+      });
+    },
   }).addTo(map);
   const status = find('.area-status');
   const results = find('.area-results');
@@ -271,7 +299,7 @@ export function mountAreaPanel(api) {
       matches.addData(result.buildings?.hits.map(({row}) => row) ?? []);
       const shown = matches.getLayers().length;
       status.textContent = result.buildings
-        ? `지도에 건물 윤곽 ${number(shown)}동을 표시했습니다.${result.buildings.failed ? ' 일부 건물 데이터는 조회하지 못했습니다.' : ''}`
+        ? `지도에 건물 윤곽 ${number(shown)}동을 표시했습니다.${shown ? ' 건물을 누르면 주구조와 주용도를 볼 수 있습니다.' : ''}${result.buildings.failed ? ' 일부 건물 데이터는 조회하지 못했습니다.' : ''}`
         : !result.vacant && !result.apt && !result.demolished
           ? '자료를 불러오지 못했습니다. 다시 분석해 주세요.' : '집계가 완료되었으나 건물 윤곽 데이터는 불러오지 못했습니다.';
     } catch (err) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ageCounts, contains, distance, polygonIsValid, recentDemolition, referencePoint, selectionBounds } from '../map-area-data.js';
+import { ageCounts, categoryCounts, contains, distance, polygonIsValid, recentDemolition, referencePoint, selectionBounds } from '../map-area-data.js';
 import { analyze } from '../map-area.js';
 
 test('concave polygon includes edges and rejects self-intersection and degenerate shapes', () => {
@@ -31,6 +31,19 @@ test('approval year and demolition date boundaries', () => {
   assert.equal(recentDemolition({extngDay:'00000000', endDay:'20211128'}, today), true);
   assert.equal(recentDemolition({endDay:'20211127'}, today), false);
   assert.equal(recentDemolition({endDay:'20261129', strtDay:'20240101'}, today), false);
+});
+
+test('building breakdowns count selected buildings and separate missing values from 기타', () => {
+  const buildings = [
+    {structure:' 벽돌구조 ', purpose:'단독주택'},
+    {structure:'벽돌구조', purpose:'단독주택'},
+    {structure:' ', purpose:'기타'},
+    {purpose:'기타'},
+    {},
+  ].map(properties => ({row:{properties}}));
+  assert.deepEqual(categoryCounts(buildings, 'structure'), [['벽돌구조', 2], ['미확인', 3]]);
+  assert.deepEqual(categoryCounts(buildings, 'purpose'), [['기타', 2], ['단독주택', 2], ['미확인', 1]]);
+  assert.deepEqual(categoryCounts([], 'purpose'), []);
 });
 
 test('analysis selects each source independently and reports failed/missing coverage', async t => {
