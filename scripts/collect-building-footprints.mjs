@@ -457,7 +457,7 @@ async function collectByPnu(vworldKey, buildingKey) {
   return [...collected.values()];
 }
 
-export async function readDbfHeader(handle) {
+async function readDbfHeader(handle) {
   const prefix = Buffer.alloc(32);
   await handle.read(prefix, 0, prefix.length, 0);
   const recordCount = prefix.readUInt32LE(4);
@@ -478,7 +478,7 @@ export async function readDbfHeader(handle) {
   return { recordCount, headerLength, recordLength, fields };
 }
 
-export function dbfText(record, field) {
+function dbfText(record, field) {
   return record.toString("ascii", field.position, field.position + field.length).replace(/\0/g, "").trim();
 }
 
@@ -1048,14 +1048,7 @@ async function writeDataset(features, mode, metadata = {}) {
     const collection = { type: "FeatureCollection", features: cell.features };
     const text = JSON.stringify(collection);
     await writeFile(join(nextDir, file), text + "\n", "utf8");
-    // Grid membership uses the bbox center; a footprint can extend into another cell.
-    const extent = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const feature of cell.features) {
-      const b = geometryBounds(feature.geometry);
-      extent[0] = Math.min(extent[0], b[0]); extent[1] = Math.min(extent[1], b[1]);
-      extent[2] = Math.max(extent[2], b[2]); extent[3] = Math.max(extent[3], b[3]);
-    }
-    manifestCells.push({ id: cell.id, bounds: cell.bounds, extent, count: cell.features.length, bytes: Buffer.byteLength(text), file });
+    manifestCells.push({ id: cell.id, bounds: cell.bounds, count: cell.features.length, bytes: Buffer.byteLength(text), file });
   }
   const manifest = {
     schemaVersion: 2,

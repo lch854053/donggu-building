@@ -489,7 +489,6 @@
     <div class="b-subtabs map-subtabs">
       <button class="b-subtab active" data-map-sub="general" onclick="switchMapSubtab('general')">일반지도</button>
       <button class="b-subtab" data-map-sub="figure" onclick="switchMapSubtab('figure')">건물윤곽지도</button>
-      <button class="b-subtab" data-map-sub="analysis" onclick="switchMapSubtab('analysis')">구역 종합분석</button>
     </div>
     <div id="map-sub-general" class="map-subpanel">
     <div class="map-layout">
@@ -615,52 +614,6 @@
         </div>
       </div>
     </div><!-- /map-sub-figure -->
-    <section id="map-sub-analysis" style="display:none" aria-labelledby="aa-title">
-      <div class="aa-intro">
-        <div class="fg-kicker">SPATIAL ANALYSIS</div>
-        <h2 id="aa-title">구역 종합분석</h2>
-        <p>지도에서 구역을 지정하고 건축물대장 표제부, 공개 빈집, 공동주택 현황을 함께 확인하세요.</p>
-      </div>
-      <div class="aa-tools" role="group" aria-label="구역 설정">
-        <button class="ghost" id="aa-polygon" aria-pressed="false">다각형 그리기</button>
-        <button class="ghost" id="aa-circle" aria-pressed="false">원형 반경</button>
-        <button class="ghost" disabled aria-describedby="aa-boundary">행정동 선택</button>
-        <label id="aa-radius-tools" hidden>반경 <select id="aa-preset" aria-label="기본 반경"><option value="100">100m</option><option value="250" selected>250m</option><option value="500">500m</option><option value="1000">1km</option><option value="2000">2km</option><option value="">직접 입력</option></select> <input type="number" id="aa-radius" min="1" max="10000" value="250" aria-label="반경 직접 입력 (m)"> m</label>
-        <button class="run" id="aa-finish" hidden>그리기 완료</button>
-        <button class="ghost" id="aa-cancel" hidden>그리기 취소</button>
-        <button class="ghost" id="aa-reset">초기화</button>
-      </div>
-      <p class="aa-note" id="aa-boundary">검증된 행정동 경계가 없어 행정동 선택을 제공하지 않습니다.</p>
-      <p class="aa-status" role="status" id="aa-status">구역 지정 방식을 선택하세요.</p>
-      <div class="aa-workspace">
-        <div class="aa-map-panel">
-          <div id="aa-map" aria-label="분석 구역 지정 지도"></div>
-          <div class="aa-legend"><span>선택 영역</span><span>주소 건물 윤곽</span><span>공개 빈집 위치</span></div>
-        </div>
-        <aside class="aa-dashboard" aria-label="분석 대시보드">
-          <h3>핵심 지표</h3>
-          <div id="aa-kpis" class="aa-kpis"><p class="aa-note">구역을 지정하면 집계가 시작됩니다.</p></div>
-          <p id="aa-coverage" class="aa-note"></p>
-          <p class="aa-note">경과연수는 안전등급이나 구조 위험을 뜻하지 않습니다.</p>
-          <div id="aa-charts"></div>
-        </aside>
-      </div>
-      <div class="aa-results" id="aa-results" hidden>
-        <div class="aa-section-head"><h3>분석 자료</h3><div><button class="ghost" id="aa-xlsx">엑셀 저장</button> <button class="ghost" id="aa-png">PNG 저장</button></div></div>
-        <p class="aa-note" id="aa-sources"></p>
-        <div class="aa-section-head"><h4>동구 전체와 비교</h4><button class="ghost" id="aa-compare">동구 기준 불러오기</button></div>
-        <div id="aa-comparison" class="aa-scroll" aria-live="polite"></div>
-        <div class="aa-section-head"><h4>건축물대장 표제부 목록</h4><label>검색 <input id="aa-search" type="search" placeholder="지번·용도·PNU 등"></label></div>
-        <div class="aa-section-head"><p id="aa-filter"></p><button class="ghost" id="aa-unfilter" hidden>필터 해제</button></div>
-        <p class="aa-note">같은 주소의 표제부를 개별 PK로 집계합니다. 대표점은 개별 건물의 위치가 아닙니다.</p>
-        <div id="aa-buildings" class="aa-scroll"></div>
-        <div id="aa-registry" class="aa-scroll" aria-live="polite" hidden></div>
-        <div class="aa-pages"><button class="ghost" id="aa-prev">이전</button><span id="aa-page" aria-live="polite"></span><button class="ghost" id="aa-next">다음</button></div>
-        <details><summary>공개 빈집 위치 및 분포</summary><div id="aa-vacant" class="aa-scroll"></div></details>
-        <details><summary>공동주택 단지 목록 및 유형</summary><div id="aa-apt" class="aa-scroll"></div></details>
-        <p class="aa-note">철거·멸실은 이력과 신뢰할 수 있는 위치 도형을 일괄 연결할 수 없어 제외했습니다.</p>
-      </div>
-    </section>
   </div><!-- /tab-map -->
 
   <div class="footnote">
@@ -1557,7 +1510,7 @@ function dStatus(html){
   el.innerHTML = html; el.style.display = html ? "block" : "none";
 }
 
-async function runDetail(registrySelection){
+async function runDetail(){
   const raw = document.getElementById("dInput").value.trim();
   if(!raw){ dStatus('<span class="badge warn">주소를 입력하세요</span>'); return; }
   const btn = document.getElementById("dRunBtn"); btn.disabled = true;
@@ -1566,16 +1519,6 @@ async function runDetail(registrySelection){
   Object.keys(D_CACHE).forEach(k=>delete D_CACHE[k]);
   dStatus('<span class="d-spin">주소 검색 중…</span>');
   try{
-    if(registrySelection?.pk){
-      const {registryParcelParams} = await import('./area-analysis.js');
-      const params = registryParcelParams(registrySelection.pnu);
-      if(!params) throw new Error('정확한 필지 식별자가 없어 표제부를 다시 조회할 수 없습니다.');
-      const response = await fetchBuilding(params);
-      if(response.error) throw new Error(response.error);
-      const exact = response.titles.filter(t=>t.mgmBldrgstPk === registrySelection.pk);
-      if(exact.length !== 1) throw new Error('선택한 PK의 최신 표제부를 확인하지 못했습니다.');
-      D_CAND=params; D_TITLES=exact; D_LDA=null; dStatus(''); renderDetail(); return;
-    }
     if(!HJ) await loadHaengjeong();   // 행정동 표시용 매핑 보장 로드 (내부 if(HJ) 가드)
     const wantDong = extractDong(raw);
     const query = cleanForSearch(raw);
@@ -5308,24 +5251,15 @@ function setFigureGroundShape(shape){
 }
 
 function switchMapSubtab(which){
-  if(!["general","figure","analysis"].includes(which)) which = "general";
+  if(!["general","figure"].includes(which)) which = "general";
   MAP_SUBTAB = which;
   document.querySelectorAll("[data-map-sub]").forEach(button => {
     button.classList.toggle("active", button.dataset.mapSub === which);
   });
   document.getElementById("map-sub-general").style.display = which === "general" ? "" : "none";
   document.getElementById("map-sub-figure").style.display = which === "figure" ? "" : "none";
-  document.getElementById("map-sub-analysis").style.display = which === "analysis" ? "" : "none";
   if(which === "general") initMapTab();
-  else if(which === "figure") initFigureGroundMap();
-  else import('./area-analysis-ui.js').then(({openAnalysis}) => {
-    if(MAP_SUBTAB === 'analysis') openAnalysis({center: MAP_CENTER, zoom: MAP_DEFAULT_ZOOM, detail: (address, pk, pnu) => {
-      switchTab('building');
-      switchBuildingSubtab('detail');
-      document.getElementById('dInput').value = address;
-      runDetail({pk,pnu});
-    }});
-  }).catch(() => { document.getElementById('aa-status').textContent = '분석 도구를 불러오지 못했습니다. 메뉴를 다시 선택해 주세요.'; });
+  else initFigureGroundMap();
 }
 
 async function initFigureGroundMap(){

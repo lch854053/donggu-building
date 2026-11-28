@@ -13,28 +13,6 @@
 - 철거·멸실 이력과 폐쇄말소대장 조회
 - 빈집 등급·위치 및 KOSIS·SGIS·한국부동산원 통계 제공
 - VWorld 건물 footprint 기반 Figure-Ground 테마지도 제공
-- 지도에서 지정한 구역의 건축물대장 표제부·공개 빈집·공동주택을 집계하고 동구 전체와 비교
-
-## 지도 → 구역 종합분석
-
-- 다각형·원형 영역 안의 **주소·지번·필지 대표점**을 기준으로 건축HUB 개별 표제부를 집계합니다. 같은 좌표의 표제부도 PK마다 별개로 집계합니다. 대표점은 개별 건물의 실측 위치가 아니며, 표제부 건수는 물리적 건물 동수가 아닙니다.
-- 지도와 PNG는 주소 원본의 건물 폴리곤을 표시합니다. 폴리곤을 누르면 해당 도로명주소 또는 필지 기준 표제부 목록이 나타납니다. 개별 폴리곤과 대장의 일대일 연결을 의미하지 않으며, 도형이 없어도 대표점이 확인된 표제부는 집계와 목록에 남습니다. **표제부 상세**는 정확한 문자열 PK로 다시 조회합니다.
-- 노후도, 용도·구조·층수, 추가 대장 속성, 빈집·공동주택을 표시합니다. 빈집과 단지는 별도 단위입니다. 동구 전체 비교는 위치 미확인 표제부도 포함하며, 선택 구역은 위치 확인 건만 포함합니다. 이로 인한 표본 차이에 유의해야 합니다.
-- 엑셀과 PNG는 선택 영역 전체를 저장합니다. 건물윤곽지도는 별도 탭으로 유지됩니다. 공식 행정동 경계가 없어 행정동 선택과 동구 전체 밀도는 산출하지 않습니다.
-
-### 표제부와 주소 좌표 갱신
-
-```sh
-npm ci
-node scripts/import-registry-addresses.mjs /path/to/TL_SPBD_BULD.shp .cache/registry-points/address.json data/registry-polygons.json
-REGISTRY_SAMPLE=10900 ADDRESS_POINTS=.cache/registry-points/address.json node scripts/collect-registry-points.mjs
-ADDRESS_POINTS=.cache/registry-points/address.json PARCEL_LIMIT=30 node scripts/collect-registry-points.mjs
-node --test test/*.test.js
-```
-
-주소 원본은 `.shp`, `.shx`, `.dbf`, `.prj`가 필요합니다. 도로코드·건물 본부번·지상 여부를 우선 대조하고, 일치하지 않으면 지번 PNU, 마지막으로 VWorld 연속지적 필지 대표점을 사용합니다. 로컬 주소 레이어에서 한 키에 여러 도형이 있으면 임의 선택하지 않습니다. 지역 검사는 좌표 범위와 주소 코드로 수행하며 공식 행정경계나 실측 좌표 대조는 하지 않습니다. 요청 상한 내에서 찾지 못한 좌표는 미확인으로 남깁니다.
-
-GitHub Actions는 월별로 건축HUB 표제부를 갱신하고 기존 좌표 키를 재사용합니다. 주소 원본 교체는 위 명령으로 별도 실행합니다. 페이지 누락, 중복 PK, 수집 급감 시 기존 파일을 교체하지 않습니다. 정적 서버는 분석을 지원하지만 최신 단건 조회와 배경지도 프록시는 `vercel dev` 또는 배포 환경이 필요합니다.
 
 ## 로컬 실행
 
@@ -123,5 +101,3 @@ Figure-Ground의 구조 모드는 D199 건축물대장의 `건축물구조명` �
 ## 배포
 
 정적 파일과 `api/*`를 함께 Vercel에 배포합니다. 운영 환경에도 `.env.example`의 필수 키를 등록해야 합니다.
-
-구역 분석 표제부를 법정동별로 갱신하려면 `AREA_REGISTRY_CODES=10900 node scripts/update-area-registry.mjs`를 실행합니다. 지정하지 않은 법정동의 스냅샷은 그대로 유지됩니다.

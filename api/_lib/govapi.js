@@ -1,5 +1,4 @@
 // api/_lib/govapi.js
-import { parse, isLosslessNumber } from 'lossless-json';
 // data.go.kr(공공데이터포털) 공통 응답 처리.
 // 건축HUB·건축인허가 등 동일한 봉투(response.header / body.items.item) 재사용.
 
@@ -21,18 +20,9 @@ function trimItem(item) {
 
 // 응답 텍스트 → { items, totalCount }. 오류면 throw.
 // resultCode "00"(정상)·"03"(데이터 없음)만 통과.
-export function parseBuildingHub(text) {
-  return parse(text, (key, value) => {
-    if (!isLosslessNumber(value)) return value;
-    const raw = value.toString(), n = Number(raw);
-    if (/(?:pk|id|sn|mgtno|idntfcno)$/i.test(key) || (Number.isInteger(n) && !Number.isSafeInteger(n))) return raw;
-    return n;
-  });
-}
-
-export function unwrapGov(text, endpoint, parser = JSON.parse) {
+export function unwrapGov(text, endpoint) {
   let data;
-  try { data = parser(text); }
+  try { data = JSON.parse(text); }
   catch { throw new Error(`${endpoint} 응답 파싱 실패: ${text.slice(0, 120)}`); }
 
   // 인증/트래픽 한도 초과 등은 봉투 밖 cmmMsgHeader 로 옴
