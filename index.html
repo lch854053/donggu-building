@@ -30,10 +30,7 @@
   <!-- TABS -->
   <div class="tabs">
     <button class="tab active" id="tab-btn-building" onclick="switchTab('building')">건축물 조회</button>
-    <button class="tab" id="tab-btn-housing" onclick="switchTab('housing')">공동주택 관리</button>
-    <button class="tab" id="tab-btn-demol" onclick="switchTab('demol')">철거멸실대장</button>
     <button class="tab" id="tab-btn-permits" onclick="switchTab('permits')">인허가 동향</button>
-    <button class="tab" id="tab-btn-vacant" onclick="switchTab('vacant')">빈집현황</button>
     <button class="tab" id="tab-btn-stats" onclick="switchTab('stats')">통계</button>
     <button class="tab" id="tab-btn-map" onclick="switchTab('map')">지도</button>
   </div>
@@ -44,6 +41,9 @@
       <button class="b-subtab active" data-sub="bulk" onclick="switchBuildingSubtab('bulk')">일괄조회</button>
       <button class="b-subtab" data-sub="cond" onclick="switchBuildingSubtab('cond')">조건조회</button>
       <button class="b-subtab" data-sub="detail" onclick="switchBuildingSubtab('detail')">단건 상세조회</button>
+      <button class="b-subtab" data-sub="housing" onclick="switchBuildingSubtab('housing')">공동주택 관리</button>
+      <button class="b-subtab" data-sub="demol" onclick="switchBuildingSubtab('demol')">철거멸실대장</button>
+      <button class="b-subtab" data-sub="vacant" onclick="switchBuildingSubtab('vacant')">빈집현황</button>
     </div>
 
     <div id="building-sub-bulk" class="b-subpanel">
@@ -230,10 +230,9 @@
     <div id="dResult" style="display:none;margin-top:18px"></div>
   </div><!-- /tab-detail -->
     </div>
-  </div><!-- /tab-building -->
 
   <!-- ===== 공동주택 관리 (K-apt 단지 기준) ===== -->
-  <div id="tab-housing" style="display:none">
+  <div id="building-sub-housing" style="display:none">
     <div class="card">
       <div class="card-head"><h2><span class="num-tag">1</span>검색 조건</h2></div>
       <div class="card-body">
@@ -321,10 +320,10 @@
       </div>
       <div id="hPager" class="cpager"></div>
     </div>
-  </div><!-- /tab-housing -->
+  </div><!-- /building-sub-housing -->
 
   <!-- ===== 철거멸실관리대장 (조건검색) ===== -->
-  <div id="tab-demol" style="display:none">
+  <div id="building-sub-demol" style="display:none">
     <div class="card">
       <div class="card-head"><h2><span class="num-tag">철</span>철거멸실관리대장</h2></div>
       <div class="card-body">
@@ -390,33 +389,9 @@
       <div class="d-panel-hint" style="padding:6px 0 0 2px">행을 누르면 해당 건물의 폐쇄말소대장 상세정보를 불러옵니다.</div>
       <div id="mPager" class="cpager"></div>
     </div>
-  </div><!-- /tab-demol -->
-  <section id="tab-permits" style="display:none" aria-labelledby="pt-heading">
-    <div class="permit-panel">
-      <h2 id="pt-heading">건축·주택 인허가 동향</h2>
-      <p>원본에 날짜가 기록된 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
-      <form id="pt-form" class="permit-controls">
-        <label>시작일<input id="pt-start" type="date" required></label>
-        <label>종료일<input id="pt-end" type="date" required></label>
-        <label>출처<select id="pt-source"><option value="arch">건축인허가</option><option value="housing">주택인허가</option><option value="demol">철거·멸실 관리대장</option></select></label>
-        <button class="btn" type="submit">이력 조회</button>
-      </form>
-      <p id="pt-status" role="status">기간과 출처를 선택해 조회하세요.</p>
-      <div id="pt-results" hidden>
-        <dl id="pt-summary" class="permit-summary"></dl>
-        <h3>행정동별 이력 건수</h3>
-        <ul id="pt-chart" class="permit-chart"></ul>
-        <div class="permit-controls"><h3>상세 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
-        <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
-          <table><thead><tr><th scope="col">일자</th><th scope="col">행정동</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">원본 구분</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
-        </div>
-        <div class="permit-controls"><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== TAB 6: 빈집현황 ===== -->
-  <div id="tab-vacant" style="display:none">
+  </div><!-- /building-sub-demol -->
+  <!-- ===== 빈집현황 ===== -->
+  <div id="building-sub-vacant" style="display:none">
     <div class="card">
       <div class="card-head"><h2><span class="num-tag">빈</span>동구 빈집 현황</h2></div>
       <div class="card-body">
@@ -496,7 +471,32 @@
       </div>
       <div id="vPager" class="cpager"></div>
     </div>
-  </div><!-- /tab-vacant -->
+  </div><!-- /building-sub-vacant -->
+  </div><!-- /tab-building -->
+
+  <section id="tab-permits" style="display:none" aria-labelledby="pt-heading">
+    <div class="permit-panel">
+      <h2 id="pt-heading">건축·주택 인허가 동향</h2>
+      <p>원본에 날짜가 기록된 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
+      <form id="pt-form" class="permit-controls">
+        <label>시작일<input id="pt-start" type="date" required></label>
+        <label>종료일<input id="pt-end" type="date" required></label>
+        <label>출처<select id="pt-source"><option value="arch">건축인허가</option><option value="housing">주택인허가</option><option value="demol">철거·멸실 관리대장</option></select></label>
+        <button class="btn" type="submit">이력 조회</button>
+      </form>
+      <p id="pt-status" role="status">기간과 출처를 선택해 조회하세요.</p>
+      <div id="pt-results" hidden>
+        <dl id="pt-summary" class="permit-summary"></dl>
+        <h3>행정동별 이력 건수</h3>
+        <ul id="pt-chart" class="permit-chart"></ul>
+        <div class="permit-controls"><h3>상세 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
+        <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
+          <table><thead><tr><th scope="col">일자</th><th scope="col">행정동</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">원본 구분</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
+        </div>
+        <div class="permit-controls"><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== TAB 8: 통계 ===== -->
   <div id="tab-stats" style="display:none">
@@ -2130,31 +2130,31 @@ document.getElementById("dInput")?.addEventListener("keydown", e=>{
 /* ---- 건축물 조회 하부 탭 상태 ---- */
 let B_SUBTAB = "bulk";
 
-/* ---- 탭 전환 (building / housing / demol / vacant / stats / map) ---- */
+/* ---- 상위 탭 전환 ---- */
 function switchTab(which){
-  const tabs = ["building","housing","demol","permits","vacant","stats","map"];
+  const tabs = ["building","permits","stats","map"];
   if(!tabs.includes(which)) which="building";
   for(const t of tabs){
     document.getElementById("tab-"+t).style.display = (t===which)?"block":"none";
     document.getElementById("tab-btn-"+t).classList.toggle("active", t===which);
   }
   if(which==="building") switchBuildingSubtab(B_SUBTAB);
-  if(which==="demol"){ loadHaengjeong(); initDemolFilters(); }
-  if(which==="housing") loadHousing();
-  if(which==="vacant") initVacantTab();
   if(which==="stats") initStatsTab();
   if(which==="map") switchMapSubtab(MAP_SUBTAB);
 }
 
 function switchBuildingSubtab(key){
-  const valid = ["bulk","cond","detail"];
+  const valid = ["bulk","cond","detail","housing","demol","vacant"];
   if(!valid.includes(key)) key = "bulk";
   B_SUBTAB = key;
   for(const k of valid){
     document.getElementById("building-sub-"+k).style.display = (k===key)?"block":"none";
     document.querySelector(`.b-subtab[data-sub="${k}"]`)?.classList.toggle("active", k===key);
   }
-  if(key==="cond") loadHaengjeong();
+  if(key==="cond" || key==="demol") loadHaengjeong();
+  if(key==="demol") initDemolFilters();
+  if(key==="housing") loadHousing();
+  if(key==="vacant") initVacantTab();
 }
 
 /* ============================================================
