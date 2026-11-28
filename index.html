@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <div class="wrap">
@@ -491,7 +491,7 @@
       <p id="pt-status" role="status"></p>
       <div id="pt-results" hidden>
         <dl id="pt-summary" class="permit-summary"></dl>
-        <section class="permit-section"><h3>월별 인허가 추이</h3><div id="pt-trend"></div><details><summary>월별 수치 보기</summary><div id="pt-months" class="permit-table"></div></details></section>
+        <section class="permit-section"><h3>월별 인허가 추이</h3><div id="pt-trend"></div></section>
         <div class="permit-section permit-breakdown">
           <section><h3>주용도별 현황</h3><div id="pt-uses"></div></section>
           <section><h3 id="pt-kind-heading">건축행위별 현황</h3><ul id="pt-kinds" class="permit-chart"></ul></section>
@@ -500,7 +500,7 @@
         <ul id="pt-chart" class="permit-chart"></ul>
         </section>
         <section class="permit-section">
-        <div class="permit-controls permit-detail-head"><h3 id="pt-detail-heading">최근 인허가</h3><button id="pt-all" type="button" aria-expanded="false">전체 목록 보기</button><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
+        <div class="permit-controls permit-detail-head"><h3>전체 인허가 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
         <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
           <table><thead><tr><th scope="col">일자</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">구분</th><th scope="col">주용도</th><th scope="col">연면적</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
         </div>
@@ -692,7 +692,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=7"></script>
+<script type="module" src="permit-trends-ui.js?v=8"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)

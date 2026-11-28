@@ -7,7 +7,7 @@ const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).forma
 const yearNow = Number(today.slice(0, 4));
 const pageSize = 50;
 let rows = [], page = 1, report;
-let sourceKey = 'arch', request, publication, expanded = false;
+let sourceKey = 'arch', request, publication;
 const sourceTabs = document.querySelectorAll('#tab-permits [data-permit-source]');
 
 function setFormDisabled(disabled) {
@@ -40,11 +40,11 @@ function element(tag, text) {
 
 function renderPage() {
   const last = Math.max(1, Math.ceil(rows.length / pageSize));
-  const visible = expanded ? rows.slice((page - 1) * pageSize, page * pageSize) : rows.filter(r => r.stage === sources[sourceKey].stages[0][0]).slice(0, 4);
+  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
   el('page').textContent = `${page} / ${last}`;
   el('prev').disabled = page <= 1;
   el('next').disabled = page >= last;
-  el('pager').hidden = !expanded || last === 1;
+  el('pager').hidden = last === 1;
   el('body').replaceChildren(...visible.map(row => {
     const tr = element('tr');
     for (const value of [row.day, row.address, row.stage, row.kind, row.use, row.area ? `${number(row.area)} ㎡` : '']) tr.append(element('td', value || '—'));
@@ -77,12 +77,6 @@ function renderSummary(source, previous) {
     byStage.set(stage, (byStage.get(stage) || 0) + 1);
   }
   const metrics = source.stages.map(([stage]) => [stage, byStage.get(stage) || 0, previous.filter(r => r.stage === stage).length, '건']);
-  const first = source.stages[0][0];
-  const area = list => {
-    const values = list.filter(r => r.stage === first).map(r => r.area).filter(Number.isFinite);
-    return values.length ? values.reduce((a, b) => a + b, 0) : null;
-  };
-  metrics.push([sourceKey === 'arch' ? '허가 연면적 (확인분)' : '승인 연면적 (확인분)', area(rows), area(previous), '㎡']);
   el('summary').replaceChildren(...metrics.map(([label, value, prior, unit]) => {
     const group = element('div');
     group.className = 'st-card';
@@ -134,7 +128,7 @@ function trend(stages, monthCount) {
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
     return node;
   };
-  const chart = svg('svg', { viewBox: '0 0 740 240', role: 'img', 'aria-label': '월별 인허가 건수 추이' });
+  const chart = svg('svg', { viewBox: '0 0 740 240', role: 'group', 'aria-label': '월별 인허가 건수 추이' });
   const max = Math.max(4, Math.ceil(Math.max(...series.flatMap(s => s.values)) / 4) * 4);
   const x = i => 62 + 650 * i / Math.max(1, monthCount - 1);
   const y = n => 199 - 180 * n / max;
@@ -150,24 +144,45 @@ function trend(stages, monthCount) {
   }
   const legend = element('ul');
   legend.className = 'permit-legend';
+  const points = new Map();
   series.forEach(({ label, values }, i) => {
     const color = colors[i];
     chart.append(svg('polyline', { points: values.map((n, j) => `${x(j)},${y(n)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': ['', '6 3', '2 3'][i] }));
-    values.forEach((n, j) => chart.append(svg('circle', { cx: x(j), cy: y(n), r: 4, fill: color, stroke: 'var(--card)' })));
+    values.forEach((n, j) => {
+      const id = `${j}:${n}`;
+      if (!points.has(id)) points.set(id, { n, j, color, labels: [] });
+      points.get(id).labels.push(label);
+    });
     legend.append(legendItem(label, color));
   });
   for (let i = 0; i < monthCount; i++) text(`${i + 1}월`, x(i), 224);
-  el('trend').replaceChildren(chart, legend);
-  const table = element('table'), head = table.createTHead().insertRow();
-  for (const label of ['월', ...series.map(s => s.label)]) {
-    const th = element('th', label); th.scope = 'col'; head.append(th);
+  const plot = element('div'), tip = element('div');
+  plot.className = 'permit-plot';
+  tip.className = 'permit-tooltip';
+  tip.hidden = true;
+  tip.setAttribute('aria-hidden', 'true');
+  for (const { n, j, color, labels } of points.values()) {
+    const label = `${j + 1}월 · ${labels.join(' / ')} ${number(n)}건`;
+    const dot = svg('circle', { cx: x(j), cy: y(n), r: 4, fill: color, stroke: 'var(--card)', tabindex: 0, 'aria-label': label, class: 'permit-point' });
+    const show = () => {
+      tip.textContent = label;
+      tip.hidden = false;
+      const width = plot.clientWidth;
+      const half = tip.offsetWidth / 2;
+      tip.style.left = `${Math.max(half, Math.min(width - half, width * x(j) / 740))}px`;
+      tip.style.top = `${(y(n) / 240) * 100}%`;
+    };
+    const hide = () => { tip.hidden = true; };
+    dot.addEventListener('pointerenter', show);
+    dot.addEventListener('pointerleave', hide);
+    dot.addEventListener('focus', show);
+    dot.addEventListener('blur', hide);
+    dot.addEventListener('click', show);
+    dot.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
+    chart.append(dot);
   }
-  const body = table.createTBody();
-  for (let i = 0; i < monthCount; i++) {
-    const tr = body.insertRow();
-    for (const value of [`${i + 1}월`, ...series.map(s => s.values[i])]) tr.append(element('td', value));
-  }
-  el('months').replaceChildren(table);
+  plot.append(chart, tip);
+  el('trend').replaceChildren(plot, legend);
 }
 
 function legendItem(label, color) {
@@ -216,7 +231,7 @@ function render() {
   const previous = filterPermitPublication(publication, prevStart, prevEnd).filter(matches);
   const primary = source.stages[0][0], permits = rows.filter(r => r.stage === primary);
   report = { start, end, source: source.label, coverage: `마지막 정상 수집일 ${cutoff}`, dong: el('dong').value, use: el('use').value };
-  status.textContent = `${start} ~ ${end} · ${report.coverage} · 단계별 이력 ${number(rows.length)}건${publication.boundaryDate ? ` · 좌표 보완: ${publication.boundaryDate} 행정동 경계 기준` : ''}`;
+  status.textContent = `${start} ~ ${end} · ${report.coverage}${publication.boundaryDate ? ` · 좌표 보완: ${publication.boundaryDate} 행정동 경계 기준` : ''}`;
   el('dong-heading').textContent = `행정동별 ${primary} 현황`;
   el('kind-heading').textContent = sourceKey === 'arch' ? '건축행위별 현황' : '사업 구분별 현황';
   renderSummary(source, previous);
@@ -273,14 +288,6 @@ async function load() {
 document.getElementById('tab-permits').addEventListener('permit-open', load);
 form.addEventListener('submit', event => event.preventDefault());
 form.addEventListener('change', render);
-el('all').addEventListener('click', () => {
-  expanded = !expanded;
-  page = 1;
-  el('all').setAttribute('aria-expanded', String(expanded));
-  el('all').textContent = expanded ? '최근 목록 보기' : '전체 목록 보기';
-  el('detail-heading').textContent = expanded ? '전체 인허가 이력' : '최근 인허가';
-  renderPage();
-});
 
 el('prev').addEventListener('click', () => { page--; renderPage(); });
 el('next').addEventListener('click', () => { page++; renderPage(); });
