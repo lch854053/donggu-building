@@ -10,7 +10,7 @@
 //     → 별도 경로(handleAgency)에서 필지 검증을 건너뛴다.
 // 응답: { titles:[...], totalCount } / 오류 시 { titles:[], error }
 import { guard, fetchWithTimeout, setSecurity } from "./_lib/proxy.js";
-import { unwrapGov } from "./_lib/govapi.js";
+import { unwrapGov, parseBuildingHub } from "./_lib/govapi.js";
 import { resolveDataKey } from "./_lib/datakey.js";
 import { normalizeDongguHubSigungu } from "./_lib/donggu.js";
 
@@ -59,7 +59,7 @@ async function callHub(endpoint, params, serviceKey) {
 
   const r = await fetchWithTimeout(url, { timeout: FETCH_TIMEOUT_MS });
   const text = await r.text();
-  const { items, totalCount } = unwrapGov(text, params.op);
+  const { items, totalCount } = unwrapGov(text, params.op, parseBuildingHub);
   return { titles: items, totalCount };
 }
 
@@ -179,4 +179,3 @@ export default async function handler(req, res) {
     return fail(res, e, isClosed ? "closed" : isMtnChk ? "mtnchk" : "main");
   }
 }
-
