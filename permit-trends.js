@@ -15,9 +15,23 @@ export function groupPermitParcels(rows) {
 
 export const sources = {
   arch: { label: '건축인허가', endpoint: 'archpms', op: 'getApBasisOulnInfo', stages: [['건축허가', 'archPmsDay', 'pmsDay'], ['착공', 'realStcnsDay', 'stcnsDay'], ['사용승인', 'useAprDay']] },
-  housing: { label: '주택인허가', endpoint: 'hspms', op: 'getHpBasisOulnInfo', stages: [['사업계획 승인', 'apprvDay'], ['착공', 'stcnsDay'], ['사용검사', 'useInsptDay']] },
+  housing: { label: '주택인허가', endpoint: 'hspms', op: 'getHpBasisOulnInfo', stages: [['승인 기록', 'apprvDay'], ['착공 기록', 'stcnsDay'], ['사용검사 기록', 'useInsptDay']] },
   demol: { label: '철거·멸실 관리대장', endpoint: 'archpms', op: 'getApDemolExtngMgmRgstInfo', stages: [['철거 종료', 'demolEndDay'], ['멸실', 'demolExtngDay']] },
 };
+
+// Translate the old publication labels at read time; archived bytes and counts stay intact.
+const legacyHousingStages = new Map([['사업계획 승인', '승인 기록'], ['착공', '착공 기록'], ['사용검사', '사용검사 기록']]);
+export function housingPublication(data) {
+  return { ...data, events: data.events.map(row => legacyHousingStages.has(row.stage)
+    ? { ...row, stage: legacyHousingStages.get(row.stage) } : row) };
+}
+
+export function housingRegisterId(value) {
+  if (typeof value !== 'string' && !Number.isSafeInteger(value)) return null;
+  const id = String(value).trim();
+  // In particular, never join an already rounded Number or scientific notation from a proxy.
+  return /^\d+(?:-\d+)*$/.test(id) && /[1-9]/.test(id) ? id : null;
+}
 
 export function filterPermitPublication(data, start, end) {
   if (data?.version !== 1 || !Number.isFinite(Date.parse(data.updatedAt)) || !Array.isArray(data.events)) {
@@ -36,21 +50,22 @@ export function permitDate(raw) {
 
 export function permitEvents(source, records, mapping, start, end) {
   const events = new Map();
-  for (const { row, bjd } of records) {
+  for (const { row, bjd, actionDetail } of records) {
     const address = String(row.platPlc || row.roadNmPlatPlc || '').trim();
     const parcel = [row.bun, row.ji].map(v => /^\d{1,4}$/.test(String(v ?? '')) ? String(v).padStart(4, '0') : '');
     const dong = String(row.platGbCd) === '0' && parcel.every(Boolean)
       ? mapping.jibun2hdong?.[bjd + parcel.join('')] || '미분류' : '미분류';
     const kind = String(row.archGbCdNm || row.demolExtngGbCdNm || '').trim();
-    const id = row.mgmPmsrgstPk ?? row.mgmHsrgstPk;
-    // Housing IDs may arrive as unsafe JSON numbers. Never use those alone as unique IDs.
-    const identity = id && (typeof id === 'string' || Number.isSafeInteger(id)) ? id : JSON.stringify(row);
+    const id = source === 'housing' ? housingRegisterId(row.mgmHsrgstPk) : row.mgmPmsrgstPk;
+    // Count the housing basis rows, not joined action rows. Repeated/ambiguous IDs may have different content.
+    const identity = source !== 'housing' && id && (typeof id === 'string' || Number.isSafeInteger(id)) ? id : JSON.stringify(row);
     for (const [stage, ...fields] of sources[source].stages) {
       const day = fields.map(key => permitDate(row[key])).find(Boolean);
       if (!day || day < start || day > end) continue;
       const key = JSON.stringify([identity, bjd, row.platGbCd, parcel, address, kind, stage, day]);
       const area = Number(row.totArea);
-      events.set(key, { day, dong, address, stage, kind, ...(source !== 'demol' && {
+      events.set(key, { day, dong, address, stage, kind, ...(source === 'housing' && id && { registerId: id }),
+        ...(source === 'housing' && actionDetail && { actionDetail }), ...(source !== 'demol' && {
         use: String(row.mainPurpsCdNm || '').trim() || (source === 'housing' ? String(row.purpsCdNm || '').trim() : ''),
         ...(Number.isFinite(area) && area > 0 && { area }),
       }) });

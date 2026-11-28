@@ -39,6 +39,9 @@
   .permit-chart meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:4px}
   .permit-chart meter::-moz-meter-bar{background:var(--accent)}
   .permit-table{overflow:auto}
+  .permit-references{margin-top:4px;max-width:34ch;white-space:normal;line-height:1.5}
+  .permit-references summary{cursor:pointer;color:var(--accent)}
+  .permit-references ul{padding-inline-start:1.3em}
   .permit-table table{width:100%;min-width:630px}
   .permit-table a{color:var(--accent-deep)}
   .permit-panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px}

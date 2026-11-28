@@ -32,7 +32,7 @@ test('building stages have inclusive bounds and do not count scheduled dates', (
 
 test('housing and demolition use source-specific dates', () => {
   const read = (source, row) => permitEvents(source, [{ bjd: '10100', row }], {}, '2024-01-01', '2024-12-31').map(e => e.stage);
-  assert.deepEqual(read('housing', { apprvDay: '20240110', stcnsDay: '20240403', useInsptDay: '20241231' }), ['사용검사', '착공', '사업계획 승인']);
+  assert.deepEqual(read('housing', { apprvDay: '20240110', stcnsDay: '20240403', useInsptDay: '20241231' }), ['사용검사 기록', '착공 기록', '승인 기록']);
   assert.deepEqual(read('demol', { demolStrtDay: '20240101' }), []);
   assert.deepEqual(read('demol', { demolEndDay: '20240111' }), ['철거 종료']);
 });

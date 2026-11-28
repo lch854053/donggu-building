@@ -1,13 +1,16 @@
-import { sources, filterPermitPublication, groupPermitParcels } from './permit-trends.js?v=9';
+import { sources, filterPermitPublication, groupPermitParcels, parcelAddress, housingPublication } from './permit-trends.js?v=10';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
 const form = el('form');
+const archIntro = el('intro').textContent;
+const housingIntro = '기존 단지의 시설 변경도 포함합니다. 건수는 주택인허가 대장에 기재된 승인·착공·사용검사 날짜를 센 값으로, 신규 사업 수가 아닙니다.';
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
 const yearNow = Number(today.slice(0, 4));
 const pageSize = 50;
 let rows = [], groups = [], page = 1, report;
 let sourceKey = 'arch', request, publication;
+let parcelReferences = new Map();
 const sourceTabs = document.querySelectorAll('#tab-permits [data-permit-source]');
 
 function setFormDisabled(disabled) {
@@ -38,6 +41,20 @@ function element(tag, text) {
   return node;
 }
 
+function actionText(row) {
+  return row.actionDetail || (publication.unlinkedActions ? '행위 미확인' : '행위개요 수집 전');
+}
+
+function referenceList(refs) {
+  const details = element('details');
+  details.className = 'permit-references';
+  const list = element('ul');
+  for (const ref of refs) list.append(element('li', `${ref.createdDay || '생성일 미기재'} · ${ref.detail}`));
+  details.append(element('summary', `같은 지번의 행위개요 ${refs.length}건`),
+    element('p', '아래 날짜는 원본 생성일입니다. 어느 처리 기록에 해당하는지 확인되지 않아 전체 기간의 참고 자료로 표시합니다.'), list);
+  return details;
+}
+
 function renderPage() {
   const last = Math.max(1, Math.ceil(groups.length / pageSize));
   const visible = groups.slice((page - 1) * pageSize, page * pageSize);
@@ -50,9 +67,12 @@ function renderPage() {
     if (index === 0) {
       const cell = element('td', row.address || '—');
       cell.rowSpan = group.length;
+      const refs = parcelReferences.get(parcelAddress(row.address));
+      if (refs) cell.append(referenceList(refs));
       tr.append(cell);
     }
-    for (const value of [row.day, row.stage, row.kind, row.use, row.area ? `${number(row.area)} ㎡` : '']) tr.append(element('td', value || '—'));
+    const kind = sourceKey === 'housing' ? actionText(row) : row.kind;
+    for (const value of [row.day, row.stage, kind, row.use, row.area ? `${number(row.area)} ㎡` : '']) tr.append(element('td', value || '—'));
     return tr;
   })));
   if (!visible.length) {
@@ -244,8 +264,13 @@ function render() {
 
 async function load() {
   if (publication || request) return;
-  el('heading').textContent = sourceKey === 'arch' ? '건축인허가 동향' : '주택인허가 동향';
   const key = sourceKey;
+  const housing = key === 'housing';
+  el('heading').textContent = housing ? '주택인허가 동향' : '건축인허가 동향';
+  el('intro').textContent = housing ? housingIntro : archIntro;
+  el('stage-col').textContent = housing ? '기록 종류' : '단계';
+  el('kind-col').textContent = housing ? '행위 내용' : '구분';
+  el('area-col').textContent = housing ? '대장 연면적' : '연면적';
   const controller = new AbortController();
   request = controller;
   setFormDisabled(true);
@@ -253,8 +278,16 @@ async function load() {
   try {
     const response = await fetch(`/permit-trends-${key}.json`, { cache: 'no-cache', signal: controller.signal });
     if (!response.ok) throw new Error();
-    const data = await response.json();
+    const raw = await response.json();
     if (request !== controller) return;
+    const data = housing ? housingPublication(raw) : raw;
+    parcelReferences = new Map();
+    for (const ref of data.unlinkedActions || []) {
+      const parcel = parcelAddress(ref.address);
+      if (!parcel) continue;
+      if (!parcelReferences.has(parcel)) parcelReferences.set(parcel, []);
+      parcelReferences.get(parcel).push(ref);
+    }
     const cutoff = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(data.updatedAt));
     const events = filterPermitPublication(data, '1900-01-01', cutoff);
     const year = String(Math.min(yearNow, Number(cutoff.slice(0, 4))));
@@ -293,7 +326,13 @@ el('export').addEventListener('click', () => {
     return;
   }
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows.map(r => ({ 일자: r.day, 행정동: r.dong, 소재지: r.address, 단계: r.stage, '원본 구분': r.kind, 주용도: r.use, '연면적(㎡)': r.area }))), '상세 이력');
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([{ 출처: report.source, 시작일: report.start, 종료일: report.end, 조회범위: report.coverage, 행정동: report.dong || '전체' }]), '조회 정보');
+  const housing = sourceKey === 'housing';
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows.map(r => ({ 일자: r.day, 행정동: r.dong, 소재지: r.address,
+    ...(housing ? { '기록 종류': r.stage, '행위 내용': actionText(r) } : { 단계: r.stage, '원본 구분': r.kind }),
+    주용도: r.use, [housing ? '대장 연면적(㎡)' : '연면적(㎡)']: r.area }))), '상세 이력');
+  const references = groups.flatMap(([r]) => parcelReferences.get(parcelAddress(r.address)) || []);
+  if (references.length) XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(references.map(ref => ({
+    소재지: ref.address, '행위개요 생성일': ref.createdDay, '미연결 행위 내용': ref.detail }))), '같은 지번 참고(전체 기간)');
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([{ 출처: report.source, 시작일: report.start, 종료일: report.end, 조회범위: report.coverage, 행정동: report.dong || '전체', ...(housing && { 집계기준: housingIntro }) }]), '조회 정보');
   XLSX.writeFile(book, `인허가_동향_${report.start}_${report.end}.xlsx`);
 });
