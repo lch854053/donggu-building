@@ -3,9 +3,11 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { sources, collectPermitDong, permitEvents } from '../permit-trends.js';
 import { unwrapGov } from '../api/_lib/govapi.js';
 import { archivePermitPublication } from './permit-snapshot.js';
+import { createPermitGeocoder } from './permit-spatial.js';
 
 const mapping = JSON.parse(await readFile(new URL('../haengjeong.json', import.meta.url), 'utf8'));
 const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())].sort();
+const boundaries = JSON.parse(await readFile(new URL('../data/permit-admin-boundaries.geojson', import.meta.url), 'utf8'));
 if (!dongs.length || dongs.some(code => !/^\d{5}$/.test(code))) throw new Error('법정동 매핑 오류');
 
 async function loadPage(source, bjd, pageNo) {
@@ -43,13 +45,26 @@ for (const source of Object.keys(sources)) {
     }
     const events = permitEvents(source, records, mapping, '1900-01-01', '9999-12-31');
     if (!events.length) throw new Error('공개할 이력이 없어 기존 자료를 유지합니다.');
+    const updatedAt = new Date().toISOString();
+    const cutoff = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(updatedAt));
+    let spatialMatches = 0;
+    const geocode = createPermitGeocoder(process.env.KAKAO_REST_API_KEY, boundaries.features);
+    if (source !== 'demol') for (const event of events) {
+      if (event.dong !== '미분류' || event.day > cutoff) continue;
+      const dong = await geocode(event.address);
+      if (dong) {
+        event.dong = dong;
+        event.dongMatch = 'boundary';
+        spatialMatches++;
+      }
+    }
     const file = new URL(`../permit-trends-${source}.json`, import.meta.url);
     const temp = new URL(`${file.href}.tmp`);
-    const publication = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), events }) + '\n';
+    const publication = JSON.stringify({ version: 1, updatedAt, ...(spatialMatches && { boundaryDate: '2026-07-01' }), events }) + '\n';
     await writeFile(temp, publication);
     await archivePermitPublication(new URL('../data/permit-snapshots/', import.meta.url), source, publication);
     await rename(temp, file);
-    console.log(`${source}: 법정동 ${dongs.length}곳, 이력 ${events.length}건`);
+    console.log(`${source}: 법정동 ${dongs.length}곳, 이력 ${events.length}건, 좌표 보완 ${spatialMatches}건`);
   } catch (error) {
     console.error(`${source}: ${error.message}`);
     process.exitCode = 1;
