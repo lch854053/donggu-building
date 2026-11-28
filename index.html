@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=13">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <div class="wrap">
@@ -479,8 +479,9 @@
       <button class="b-subtab active" type="button" data-permit-source="arch" aria-pressed="true">건축 인허가</button>
       <button class="b-subtab" type="button" data-permit-source="housing" aria-pressed="false">주택 인허가</button>
     </div>
-    <div class="permit-panel">
-      <h2 id="pt-heading">건축인허가 동향</h2>
+    <div class="card permit-panel">
+      <div class="card-head"><h2><span class="num-tag" aria-hidden="true">허</span><span id="pt-heading">건축인허가 동향</span></h2></div>
+      <div class="card-body">
       <p>매주 수집한 인허가 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
       <form id="pt-form" class="permit-controls">
         <label>연도<select id="pt-year"></select></label>
@@ -506,6 +507,7 @@
         <div class="permit-controls" id="pt-pager" hidden><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
         </section>
       </div>
+    </div>
     </div>
   </section>
 
@@ -690,7 +692,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=4"></script>
+<script type="module" src="permit-trends-ui.js?v=6"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)
