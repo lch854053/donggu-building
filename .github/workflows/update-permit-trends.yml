@@ -1,0 +1,46 @@
+name: Update Donggu Permit Trends
+
+on:
+  schedule:
+    - cron: '23 18 * * 2'
+  workflow_dispatch:
+
+concurrency:
+  group: donggu-permit-trends
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Collect permit data
+        id: collect
+        continue-on-error: true
+        run: node scripts/update-permit-trends.js
+        env:
+          ARCH_SERVICE_KEY: ${{ secrets.ARCH_SERVICE_KEY }}
+          HSPMS_SERVICE_KEY: ${{ secrets.HSPMS_SERVICE_KEY }}
+          BLD_SERVICE_KEY: ${{ secrets.BLD_SERVICE_KEY }}
+      - name: Publish complete sources only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for source in arch housing demol; do
+            file="permit-trends-$source.json"
+            if [ -f "$file" ]; then git add -- "$file"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: refresh Donggu permit trends'
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+      - name: Report incomplete refresh
+        if: steps.collect.outcome == 'failure'
+        run: exit 1

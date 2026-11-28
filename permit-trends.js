@@ -4,6 +4,13 @@ export const sources = {
   demol: { label: '철거·멸실 관리대장', endpoint: 'archpms', op: 'getApDemolExtngMgmRgstInfo', stages: [['철거 종료', 'demolEndDay'], ['멸실', 'demolExtngDay']] },
 };
 
+export function filterPermitPublication(data, start, end) {
+  if (data?.version !== 1 || !Number.isFinite(Date.parse(data.updatedAt)) || !Array.isArray(data.events)) {
+    throw new Error('인허가 자료 형식 오류');
+  }
+  return data.events.filter(row => row.day >= start && row.day <= end);
+}
+
 export function permitDate(raw) {
   const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(raw ?? '').trim());
   if (!m || Number(m[1]) < 1900) return '';
