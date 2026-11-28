@@ -147,6 +147,46 @@ function exportResult(result, summary) {
   XLSX.writeFile(wb, `구역_종합분석_${today.toISOString().slice(0, 10)}.xlsx`);
 }
 
+function distribution(title, rows, empty, tone = name => name === '미확인' ? ' area-bar-5' : '') {
+  const chart = node('section', null, 'area-chart');
+  chart.append(node('h3', title));
+  if (!rows.length) chart.append(node('p', empty, 'area-method'));
+  const max = Math.max(1, ...rows.map(([, count]) => count));
+  for (const [i, [label, count]] of rows.entries()) {
+    const row = node('div', null, 'area-bar-row');
+    const track = node('div', null, 'area-bar-track');
+    track.setAttribute('aria-hidden', 'true');
+    const bar = node('span', null, `area-bar${tone(label, i)}`);
+    bar.style.width = `${count / max * 100}%`;
+    track.append(bar);
+    row.append(node('span', label), track, node('strong', `${number(count)}동`));
+    chart.append(row);
+  }
+  return chart;
+}
+
+function printReport(result, content, coverage) {
+  const report = node('article', null, 'area-print-report');
+  const {shape, today} = result;
+  const coordinates = ([lng, lat]) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  const [west, south, east, north] = selectionBounds(shape);
+  const selection = shape.type === 'circle'
+    ? `원형 · 반경 ${number(shape.radius)} m · 중심 ${coordinates(shape.center)}`
+    : `다각형 · 꼭짓점 ${shape.points.length}개 · 범위 ${coordinates([west, south])} ~ ${coordinates([east, north])}`;
+  report.append(node('h1', '광주 동구 구역 종합분석 리포트'),
+    node('p', `조회일 ${today.toLocaleDateString('ko-KR')} · ${selection}`, 'area-print-meta'),
+    ...content.map(el => el.cloneNode(true)));
+  const sources = node('section', null, 'area-print-sources');
+  const list = node('ul');
+  coverage.forEach(source => list.append(node('li', source)));
+  sources.append(node('h2', '데이터 출처 및 집계 범위'), list);
+  report.append(sources);
+  document.querySelector('.area-print-report')?.remove();
+  document.body.append(report);
+  window.addEventListener('afterprint', () => report.remove(), {once:true});
+  window.print();
+}
+
 function renderResult(container, result, status) {
   const summary = resultSummary(result);
   const grid = node('dl', null, 'area-metrics');
@@ -155,35 +195,12 @@ function renderResult(container, result, status) {
     item.append(node('dt', label), node('dd', metricValue(value, unit, partial)));
     grid.append(item);
   }
-  const chart = node('section', null, 'area-chart');
-  chart.append(node('h3', '건축물 노후도 분포'));
-  if (summary.ages) {
-    const max = Math.max(1, ...summary.ages);
-    for (const [i, count] of summary.ages.entries()) {
-      const row = node('div', null, 'area-bar-row');
-      const track = node('div', null, 'area-bar-track');
-      track.setAttribute('aria-hidden', 'true');
-      const bar = node('span', null, `area-bar area-bar-${i}`);
-      bar.style.width = `${count / max * 100}%`;
-      track.append(bar);
-      row.append(node('span', ageLabels[i]), track, node('strong', `${number(count)}동`));
-      chart.append(row);
-    }
-  } else chart.append(node('p', '건축물 데이터를 불러오지 못했습니다.'));
+  const chart = distribution('건축물 노후도 분포', summary.ages?.map((count, i) => [ageLabels[i], count]) ?? [],
+    '건축물 데이터를 불러오지 못했습니다.', (_, i) => ` area-bar-${i}`);
   const breakdowns = summary.categories.map(([label, counts]) => {
-    const section = node('details', null, 'area-sources area-breakdown');
-    section.append(node('summary', `${label} 분포`));
-    if (label === '주용도') section.append(node('p', '건축물 종류는 지도 데이터의 주용도 분류를 따릅니다. 기타에는 미분류 자료가 포함될 수 있습니다.'));
-    if (!counts.length) section.append(node('p', '선택 구역에 집계된 건축물이 없습니다.'));
-    else {
-      const list = node('dl');
-      for (const [name, count] of counts) {
-        const row = node('div');
-        row.append(node('dt', name), node('dd', `${number(count)}동`));
-        list.append(row);
-      }
-      section.append(list);
-    }
+    const section = distribution(`${label} 분포`, counts, '선택 구역에 집계된 건축물이 없습니다.');
+    section.classList.add('area-breakdown');
+    if (label === '주용도') section.append(node('p', '기타에는 원본 데이터에서 분류되지 않은 건물이 포함될 수 있습니다.', 'area-chart-note'));
     return section;
   });
   const sources = node('details', null, 'area-sources');
@@ -192,14 +209,21 @@ function renderResult(container, result, status) {
   const list = node('ul');
   summary.coverage.forEach(source => list.append(node('li', source)));
   sources.append(list);
-  const download = node('button', '분석 결과 엑셀 다운로드', 'area-download');
+  const content = [node('p', method, 'area-method'), grid, chart, ...breakdowns];
+  const exports = node('div', null, 'area-exports');
+  const download = node('button', '분석 결과 엑셀 다운로드');
   download.type = 'button';
   download.onclick = () => {
     try { exportResult(result, summary); }
     catch (err) { status.textContent = err.message; }
   };
   download.disabled = !result.buildings && !result.vacant && !result.apt && !result.demolished;
-  container.replaceChildren(node('p', method, 'area-method'), grid, chart, ...breakdowns, sources, download);
+  const pdf = node('button', 'PDF 리포트 내보내기', 'area-pdf');
+  pdf.type = 'button';
+  pdf.disabled = download.disabled;
+  pdf.onclick = () => printReport(result, content, summary.coverage);
+  exports.append(download, pdf, node('p', '인쇄 창에서 ‘PDF로 저장’을 선택하세요.', 'area-chart-note'));
+  container.replaceChildren(...content, sources, exports);
   container.hidden = false;
 }
 
