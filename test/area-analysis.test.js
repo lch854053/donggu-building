@@ -2,7 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as turf from '@turf/turf';
-import { matchingCells, normalizedPnu, selectionPolygon, selectionCircle, indexBuildings, selectBuildings, summarize, selectLocations } from '../area-analysis.js';
+import { matchingCells, normalizedPnu, selectionPolygon, selectionCircle, indexBuildings, selectBuildings, summarize, selectLocations, registryParcelParams, parcelRegistryRows } from '../area-analysis.js';
+
+test('계림동 1648: title values are available separately without attributing one title to two outlines', () => {
+  const pnu = '1221010900116480000';
+  const { features } = JSON.parse(readFileSync(new URL('../data/figure-ground/cells/x04-y09.geojson', import.meta.url)));
+  const outlines = features.filter(row => row.properties.pnu === pnu);
+  assert.equal(outlines.length, 2);
+  const params = registryParcelParams('2911010900116480000');
+  assert.deepEqual(params, { sigunguCd:'12210', bjdongCd:'10900', platGbCd:'0', bun:'1648', ji:'0000' });
+  const title = { ...params, mainAtchGbCdNm:'주건축물', grndFlrCnt:1, strctCdNm:'벽돌구조' };
+  assert.deepEqual(parcelRegistryRows([title, { ...title, ji:'0001' }], pnu), [{ name:'주건축물', floors:1, structure:'벽돌구조' }]);
+  const stats = summarize(outlines.map(feature => ({feature})), 2026);
+  assert.equal(stats.counts.floors['미확인'], 2);
+  assert.equal(stats.counts.structure['미확인'], 2);
+});
 
 test('editable polygons reject crossing, duplicate and degenerate vertices', () => {
   assert.ok(selectionPolygon(turf, [[0,0],[2,0],[1,2]]));
