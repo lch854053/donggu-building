@@ -1,4 +1,5 @@
 import { UNKNOWN, GROUPS, normalizedPnu, matchingCells, selectionPolygon, selectionCircle, indexBuildings, selectBuildings, buildingValues, summarize, selectLocations, registryParcelParams, parcelRegistryRows } from './area-analysis.js';
+import { selectParcelTitles } from './area-registry.js';
 
 const el = id => document.getElementById('aa-' + id);
 const fmt = (v, decimals = 0) => v == null ? UNKNOWN : v.toLocaleString('ko-KR', { maximumFractionDigits: decimals });
@@ -30,18 +31,26 @@ function turfReady() {
   }));
 }
 const root = '/data/figure-ground/';
-function getIndex(t, cell, version) {
+function getIndex(t, cell, version, supplement) {
   const path = root + cell.file + '?v=' + encodeURIComponent(version || '');
   return cached('index:' + path, async () => {
     const data = await json(path);
     if (data.type !== 'FeatureCollection' || data.features.length !== cell.count) throw new Error('Cell mismatch');
-    return indexBuildings(t, data.features);
+    const features = data.features.map(f => {
+      const extra = supplement?.records?.[f.id];
+      if (!extra) return f;
+      const properties = { ...f.properties };
+      const fields = [];
+      for (const key of ['floors','structure']) if (!properties[key] && extra[key]) { properties[key] = extra[key]; fields.push(key); }
+      return { ...f, properties, registryFields: fields };
+    });
+    return indexBuildings(t, features);
   });
 }
-async function indexes(t, manifest, bounds, current) {
+async function indexes(t, manifest, bounds, current, supplement) {
   const cells = matchingCells(manifest, bounds), out = [];
   for (let i = 0; i < cells.length && current(); i += 6) {
-    out.push(...await Promise.all(cells.slice(i, i+6).map(c => getIndex(t, c, manifest.generatedAt))));
+    out.push(...await Promise.all(cells.slice(i, i+6).map(c => getIndex(t, c, manifest.generatedAt, supplement))));
   }
   return out;
 }
@@ -71,7 +80,7 @@ function table(parent, headers, rows, sort) {
     row.forEach(value => { const td = tr.insertCell(); if (value instanceof Node) td.append(value); else td.textContent = value ?? UNKNOWN; });
   }
 }
-const buildingHeaders = ['PNU 지번', '건물명', '주용도 분류', '구조 (윤곽 자료)', '지상층 (윤곽 자료)', '사용승인연도', '경과연수', '연면적(㎡)', 'PNU', '건물 ID'];
+const buildingHeaders = ['PNU 지번', '건물명', '주용도 분류', '구조', '지상층', '사용승인연도', '경과연수', '연면적(㎡)', 'PNU', '건물 ID', '표제부 보완 항목'];
 const vacantHeaders = ['공개 지번', '등급', '건축연도', '위치 기준'];
 const aptHeaders = ['단지명', '유형', '단지 전체 세대수', '사용승인연도', '위치 기준'];
 const vacantRow = r => [r.jibun || r.doro, r.grade, r.year || null, r.overlap];
@@ -83,7 +92,8 @@ function buildingRow(r, bjd, year) {
   const address = name && bun ? `동구 ${name} ${pnu[10] === '2' ? '산' : ''}${bun}${ji ? '-'+ji : ''}` : null;
   const values = buildingValues(p, year);
   return [address, null, values.groups.purpose, p.structure || null, Number(p.floors) > 0 ? Number(p.floors) : null,
-    values.age == null ? null : Number(p.year), values.age, null, p.pnu || null, r.id];
+    values.age == null ? null : Number(p.year), values.age, null, p.pnu || null, r.id,
+    r.feature.registryFields?.map(key => key === 'floors' ? '층수' : '구조').join('·') || '—'];
 }
 
 const colors = { zone: '#1d5e8c', building: '#17664f', vacant: '#a4322f', selected: '#c37814' };
@@ -189,8 +199,11 @@ export function openAnalysis(config) {
     const current = () => token === revision;
     if (!current()) return;
     const optional = path => load(path).catch(() => null);
+    const candidate = await optional('/data/area-registry.json');
+    const supplement = candidate?.footprintVersion === manifest.generatedAt ? candidate : null;
+    if (!current()) return;
     const [indexed, vacantData, aptData, dates, bjd] = await Promise.all([
-      indexes(t, manifest, t.bbox(selection), current), optional('/vacant_geo.json'), optional('/apt_geo.json'),
+      indexes(t, manifest, t.bbox(selection), current, supplement), optional('/vacant_geo.json'), optional('/apt_geo.json'),
       optional('/vacantlist_donggu.json'), optional('/bjd_bounds.json'),
     ]);
     if (!current()) return;
@@ -202,7 +215,8 @@ export function openAnalysis(config) {
     const full = apt?.rows.filter(r => r.overlap === '전체 포함') || [];
     const known = full.map(households).filter(n => n != null);
     const dateText = [...new Set((dates || []).map(r => r.baseDate).filter(Boolean))].join(', ') || UNKNOWN;
-    const sources = `건물: ${manifest.source} (${manifest.sourceDate || '기준일 미확인'}, 파일 생성 ${manifest.generatedAt || UNKNOWN}) · 빈집: 기존 공개 위치 자료 (목록 기준일 ${dateText}, 위치 자료 별도 기준일 미확인) · 공동주택: 기존 K-APT·공개자료·보완 단지 위치 자료 (기준일 미확인)`;
+    const backfilled = records.rows.filter(r => r.feature.registryFields?.length).length;
+    const sources = `건물: ${manifest.source} (${manifest.sourceDate || '기준일 미확인'}, 파일 생성 ${manifest.generatedAt || UNKNOWN}) · ${supplement ? `${supplement.source} 층수·구조 보완 ${fmt(backfilled)}동 (수집일 ${supplement.collectedAt.slice(0,10)}, 동일 필지 단일 윤곽·주건축물 및 승인연도·용도 일치${supplement.failedCodes?.length ? `, ${supplement.failedCodes.length}개 법정동 수집 실패` : ''})` : '표제부 보완 자료 없음 또는 윤곽 버전 불일치'} · 빈집: 기존 공개 위치 자료 (목록 기준일 ${dateText}, 위치 자료 별도 기준일 미확인) · 공동주택: 기존 K-APT·공개자료·보완 단지 위치 자료 (기준일 미확인)`;
     const cards = [
       ['분석 대상 면적', measure(area)], ['건축물 윤곽', unit(s.total, '동')],
       ['30년 이상', unit(s.older30, '동'), '30'], ['30년 이상 비율', unit(s.ratio30, '%', 1)],
@@ -211,7 +225,7 @@ export function openAnalysis(config) {
       ['건축물 밀도', unit(s.total * 1e6 / area, '동/㎢', 1)], ['평균 경과연수', unit(s.mean, '년', 1)],
     ];
     const coverage = `승인연도 확인 ${fmt(s.known)}/${fmt(s.total)}동 (${unit(s.total ? 100*s.known/s.total : null, '%', 1)}) · 30년 이상 비율 및 평균은 연도 확인 건 기준 · 전체 포함 단지 세대수 확인 ${apt ? `${known.length}/${full.length}곳` : UNKNOWN}`;
-    result = { records, s, bjd, vacant, apt, now, year, area, sources, cards, coverage, selection, manifest };
+    result = { records, s, bjd, vacant, apt, now, year, area, sources, cards, coverage, selection, manifest, supplement };
     el('kpis').replaceChildren();
     cards.forEach(([name, value, age]) => {
       const box = age ? action('', () => setFilter({ key:'threshold', label:`${age}년 이상`, age:Number(age) }), el('kpis')) : node('div', null, el('kpis'));
@@ -230,10 +244,24 @@ export function openAnalysis(config) {
   }
   function renderCharts() {
     el('charts').replaceChildren();
+    if (result.supplement?.parcels) {
+      const data = selectParcelTitles(result.records.rows, result.supplement.parcels);
+      const panel = node('details', null, el('charts'));
+      panel.open = true;
+      node('summary', '건축물대장 구조·층수 (필지 기준)', panel);
+      node('p', `표제부 확인 ${fmt(data.matched)}/${fmt(data.total)}필지 · 표제부 ${fmt(data.rows.length)}건. 선택 윤곽의 필지에 속한 모든 표제부를 집계하므로 구역 밖 건물도 포함될 수 있습니다. 아래 윤곽 통계와 합산하지 않습니다.`, panel).className='aa-note';
+      if (data.rows.length) {
+        const stats = summarize(data.rows.map(([floors,structure]) => ({feature:{properties:{floors,structure}}})), result.year);
+        for (const [key,label] of [['structure','주구조'],['floors','지상층수']]) {
+          const counts = stats.counts[key];
+          node('p', `${label}: ${Object.entries(counts).filter(([,n])=>n).map(([name,n])=>`${name} ${fmt(n)}건`).join(' · ')}`, panel).className='aa-note';
+        }
+      }
+    }
     for (const [key, counts] of Object.entries(result.s.counts)) {
       const group = node('details', null, el('charts'));
       group.open = key === 'age';
-      node('summary', titles[key], group);
+      node('summary', titles[key] + (key === 'structure' || key === 'floors' ? ' (윤곽 기준)' : ''), group);
       node('p', `분모: 윤곽 ${fmt(result.s.total)}동 (미확인 포함)`, group).className = 'aa-note';
       if (key === 'purpose') node('p', '원본 기타 분류에서 업무·교육시설을 분리할 수 없습니다. 해당 항목의 0건은 분류가 확인된 건수입니다.', group).className = 'aa-note';
       if (key === 'structure' || key === 'floors') {
@@ -335,7 +363,7 @@ export function openAnalysis(config) {
     el('compare').disabled = true; el('comparison').textContent = '동구 전체 건물 윤곽을 집계하고 있습니다…';
     try {
       const t = await turfReady();
-      const indexed = await indexes(t, active.manifest, null, current);
+      const indexed = await indexes(t, active.manifest, null, current, active.supplement);
       if (!current()) return;
       baseline = { version: active.manifest.generatedAt, year:active.year, stats:summarize(selectBuildings(t,indexed,null).rows,active.year) };
       renderComparison();
