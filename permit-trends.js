@@ -47,3 +47,19 @@ export async function collectPermitDong(fetchPage, limit = 100) {
   }
   throw new Error('동별 인허가 조회 미완료');
 }
+
+// Give the upstream time to recover after the initial parallel scan.
+// Revisit only transient failures, one district at a time.
+export async function retryPermitDongs(failures, collect, onRetry = () => {}) {
+  const remaining = [];
+  for (const { bjd, retryable } of failures) {
+    if (!retryable) {
+      remaining.push(bjd);
+      continue;
+    }
+    onRetry(bjd);
+    try { await collect(bjd); }
+    catch { remaining.push(bjd); }
+  }
+  return remaining;
+}

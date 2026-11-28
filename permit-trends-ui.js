@@ -1,4 +1,4 @@
-import { sources, permitDate, permitEvents, collectPermitDong } from './permit-trends.js';
+import { sources, permitDate, permitEvents, collectPermitDong, retryPermitDongs } from './permit-trends.js';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
@@ -79,29 +79,43 @@ form.addEventListener('submit', async event => {
     const mapping = await response.json();
     const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())];
     if (!dongs.length) throw new Error();
-    const records = [], failed = [];
+    const records = [], failures = [];
+    const pagesByDong = new Map();
     let cursor = 0, done = 0;
     const progress = () => { status.textContent = `${source.label} 조회 중 · 법정동 ${done}/${dongs.length}`; };
+    const collect = async bjd => {
+      if (!pagesByDong.has(bjd)) pagesByDong.set(bjd, new Map());
+      const pages = pagesByDong.get(bjd);
+      const items = await collectPermitDong(async pageNo => {
+        if (pages.has(pageNo)) return pages.get(pageNo);
+        const { ok, data, status: httpStatus } = await apiRetry(source.endpoint, {
+          op: source.op, sigunguCd: SIGUNGU_NEW, bjdongCd: bjd, numOfRows: 100, pageNo,
+        }, { retries: 1 });
+        if (!ok || !data || data.error) {
+          throw Object.assign(new Error('인허가 API 오류'), { retryable: RETRYABLE_STATUS.has(httpStatus) });
+        }
+        pages.set(pageNo, data);
+        return data;
+      });
+      pagesByDong.delete(bjd);
+      for (const row of items) records.push({ row, bjd });
+    };
     progress();
     await Promise.all(Array.from({ length: 4 }, async () => {
       while (cursor < dongs.length) {
         const bjd = dongs[cursor++];
         try {
-          const items = await collectPermitDong(async pageNo => {
-            const { ok, data } = await apiRetry(source.endpoint, {
-              op: source.op, sigunguCd: SIGUNGU_NEW, bjdongCd: bjd, numOfRows: 100, pageNo,
-            }, { retries: 1 });
-            if (!ok || !data || data.error) throw new Error();
-            return data;
-          });
-          for (const row of items) records.push({ row, bjd });
-        } catch {
-          failed.push(bjd);
+          await collect(bjd);
+        } catch (error) {
+          failures.push({ bjd, retryable: error.retryable });
         }
         done++;
         progress();
       }
     }));
+    const failed = await retryPermitDongs(failures, collect, bjd => {
+      status.textContent = `${source.label} · 응답 오류가 발생한 법정동 재조회 중 (${bjd})`;
+    });
     rows = permitEvents(key, records, mapping, start, end);
     const coverage = failed.length ? `부분 조회 · 법정동 ${failed.length}/${dongs.length}곳 실패 (${failed.sort().join(', ')})` : '전체 법정동 조회 완료';
     report = { start, end, source: source.label, coverage };

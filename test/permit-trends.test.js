@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectPermitDong, permitDate, permitEvents } from '../permit-trends.js';
+import { collectPermitDong, permitDate, permitEvents, retryPermitDongs } from '../permit-trends.js';
 
 test('only valid calendar dates qualify', () => {
   assert.equal(permitDate(20240229), '2024-02-29');
@@ -26,4 +26,16 @@ test('pagination rejects incomplete results and accepts an empty district', asyn
   assert.deepEqual(await collectPermitDong(async () => ({ items: [], totalCount: 0 })), []);
   await assert.rejects(collectPermitDong(async page => ({ items: page === 1 ? [1] : [], totalCount: 2 })));
   await assert.rejects(collectPermitDong(async () => ({ items: [1], totalCount: 2 }), 1));
+});
+
+test('a second pass recovers transient district failures without retrying permanent errors', async () => {
+  const attempted = [];
+  const remaining = await retryPermitDongs([
+    { bjd: '10800', retryable: true }, { bjd: '10900', retryable: true }, { bjd: '13400', retryable: false },
+  ], async bjd => {
+    attempted.push(bjd);
+    if (bjd === '10900') throw new Error('502');
+  });
+  assert.deepEqual(attempted, ['10800', '10900']);
+  assert.deepEqual(remaining, ['10900', '13400']);
 });
