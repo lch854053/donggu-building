@@ -35,22 +35,32 @@ export function selectParcelTitles(rows, parcels) {
 
 // Distinguish a verified parcel from a reliably attributable outline. A PNU alone is not a building ID.
 export function buildRegistrySupplement(features, titles) {
+  const year = r => /^\d{8}$/.test(r.useAprDay) ? Number(r.useAprDay.slice(0,4)) : null;
+  const purpose = r => purposeCodes[r.mainPurpsCd];
+  const knownPurpose = p => Object.values(purposeCodes).includes(p);
   const outlines = new Map(), registry = titlesByParcel(titles), output = new Map();
   for (const feature of features) add(outlines, normalizedPnu(feature.properties.pnu), feature);
   for (const [pnu, group] of outlines) {
-    const candidates = registry.get(pnu);
-    if (group.length !== 1 || candidates?.length !== 1) continue;
-    const f = group[0], p = f.properties, r = candidates[0];
-    if (p.floors && p.structure) continue;
-    if (String(r.mainAtchGbCd) !== '0' || !/^\d{8}$/.test(r.useAprDay) || Number(r.useAprDay.slice(0,4)) !== p.year) continue;
-    if (!purposeCodes[r.mainPurpsCd] || purposeCodes[r.mainPurpsCd] !== p.purpose) continue;
-    const floors = Number(r.grndFlrCnt), structure = String(r.strctCdNm || '').trim();
-    // A conflicting known attribute is a reason not to attach any field.
-    if ((p.floors && floors > 0 && p.floors !== floors) || (p.structure && structure && p.structure !== structure)) continue;
-    const values = {};
-    if (!p.floors && Number.isInteger(floors) && floors > 0) values.floors = floors;
-    if (!p.structure && structure) values.structure = structure;
-    if (Object.keys(values).length) output.set(String(f.id), values);
+    const candidates = registry.get(pnu) || [];
+    for (const f of group) {
+      const p = f.properties;
+      if (p.floors && p.structure) continue;
+      if (!p.year || !knownPurpose(p.purpose)) continue;
+      // Missing or coarse values cannot eliminate a competing record in either direction.
+      const possible = candidates.filter(r => (!year(r) || year(r) === p.year) && (!purpose(r) || purpose(r) === p.purpose));
+      if (possible.length !== 1) continue;
+      const r = possible[0];
+      if (String(r.mainAtchGbCd) !== '0' || year(r) !== p.year || purpose(r) !== p.purpose) continue;
+      if (group.some(other => other !== f && (!other.properties.year || other.properties.year === p.year) &&
+        (!knownPurpose(other.properties.purpose) || other.properties.purpose === p.purpose))) continue;
+      const floors = Number(r.grndFlrCnt), structure = String(r.strctCdNm || '').trim();
+      // A conflicting known attribute is a reason not to attach any field.
+      if ((p.floors && floors > 0 && p.floors !== floors) || (p.structure && structure && p.structure !== structure)) continue;
+      const values = {};
+      if (!p.floors && Number.isInteger(floors) && floors > 0) values.floors = floors;
+      if (!p.structure && structure) values.structure = structure;
+      if (Object.keys(values).length) output.set(String(f.id), values);
+    }
   }
   return Object.fromEntries([...output].sort(([a],[b])=>a.localeCompare(b)));
 }
