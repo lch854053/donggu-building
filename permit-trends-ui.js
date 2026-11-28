@@ -216,7 +216,7 @@ function render() {
   const previous = filterPermitPublication(publication, prevStart, prevEnd).filter(matches);
   const primary = source.stages[0][0], permits = rows.filter(r => r.stage === primary);
   report = { start, end, source: source.label, coverage: `마지막 정상 수집일 ${cutoff}`, dong: el('dong').value, use: el('use').value };
-  status.textContent = `${start} ~ ${end} · ${report.coverage} · 단계별 이력 ${number(rows.length)}건`;
+  status.textContent = `${start} ~ ${end} · ${report.coverage} · 단계별 이력 ${number(rows.length)}건${publication.boundaryDate ? ` · 좌표 보완: ${publication.boundaryDate} 행정동 경계 기준` : ''}`;
   el('dong-heading').textContent = `행정동별 ${primary} 현황`;
   el('kind-heading').textContent = sourceKey === 'arch' ? '건축행위별 현황' : '사업 구분별 현황';
   renderSummary(source, previous);
