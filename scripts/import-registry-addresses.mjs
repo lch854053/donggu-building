@@ -5,13 +5,14 @@ import {pointOnFeature, booleanPointInPolygon} from '@turf/turf';
 import {readDbfHeader,dbfText,parseShpPolygon} from './collect-building-footprints.mjs';
 import {roadKey} from '../registry-points.js';
 import {normalizedPnu} from '../area-analysis.js';
-const [shp,output='.cache/registry-points/address.json']=process.argv.slice(2);
+const [shp,output='.cache/registry-points/address.json',polygonOutput]=process.argv.slice(2);
 if(!shp?.endsWith('.shp'))throw Error('Pass TL_SPBD_BULD .shp');
 const base=shp.slice(0,-4), shx=await readFile(base+'.shx');
 const crs=await readFile(base+'.prj','utf8');
 const project=proj4(crs,'EPSG:4326');
 const db=await open(base+'.dbf'), shape=await open(shp);
 const road=new Map(), parcel=new Map();
+const shapes=[];
 function add(map,key,point){if(!key)return;if(!map.has(key))map.set(key,point);else if(String(map.get(key))!==String(point))map.set(key,null);}
 try {
   const h=await readDbfHeader(db), batch=5000, buf=Buffer.alloc(batch*h.recordLength);
@@ -31,10 +32,12 @@ try {
       const point=pointOnFeature(geometry).geometry.coordinates.map(x=>Number(x.toFixed(7)));
       if(!booleanPointInPolygon(point,geometry))continue;
       add(road,key,point);add(parcel,pnu,point);
+      if(polygonOutput && (key || pnu)) shapes.push({key,pnu,geometry});
     }
   }
 } finally {await db.close();await shape.close();}
 const entries=m=>Object.fromEntries([...m].filter(([,v])=>v));
 await mkdir('.cache/registry-points',{recursive:true});
 await writeFile(output,JSON.stringify({version:basename(shp),road:entries(road),parcel:entries(parcel)}));
+if(polygonOutput) await writeFile(polygonOutput,JSON.stringify({version:basename(shp),shapes}));
 console.log('Unique road/lot keys',Object.values(entries(road)).length,Object.values(entries(parcel)).length);

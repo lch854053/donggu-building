@@ -1,5 +1,6 @@
 import { UNKNOWN, GROUPS, selectionPolygon, selectionCircle, buildingValues, summarize, selectLocations } from './area-analysis.js';
 import { pointRecords, selectTitles } from './registry-points.js';
+import { polygonIndex, displayPolygons } from './registry-polygons.js';
 
 const el = id => document.getElementById('aa-' + id);
 const fmt = (v, decimals = 0) => v == null ? UNKNOWN : v.toLocaleString('ko-KR', { maximumFractionDigits: decimals });
@@ -167,8 +168,9 @@ export function openAnalysis(config) {
     const t = await turfReady();
     const current = () => token === revision;
     const optional = path => load(path).catch(() => null);
-    const [snapshot, vacantData, aptData, dates] = await Promise.all([
+    const [snapshot, vacantData, aptData, dates, shapes] = await Promise.all([
       load('/data/registry-points.json'), optional('/vacant_geo.json'), optional('/apt_geo.json'), optional('/vacantlist_donggu.json'),
+      optional('/data/registry-polygons.json'),
     ]);
     if (!current()) return;
     const allTitles = await cached('parsed-titles:'+snapshot.collectedAt,async()=>pointRecords(snapshot));
@@ -191,13 +193,16 @@ export function openAnalysis(config) {
       ['건축물 밀도', unit(s.total * 1e6 / area, '건/㎢', 1)], ['평균 경과연수', unit(s.mean, '년', 1)],
     ];
     const coverage = `승인연도 확인 ${fmt(s.known)}/${fmt(s.total)}건 (${unit(s.total ? 100*s.known/s.total : null, '%', 1)}) · 30년 이상 비율 및 평균은 연도 확인 건 기준 · 전체 포함 단지 세대수 확인 ${apt ? `${known.length}/${full.length}곳` : UNKNOWN}`;
-    result = { records, s, allTitles, vacant, apt, now, year, area, sources, cards, coverage, selection, snapshot };
+    const polygons = polygonIndex(shapes, snapshot.coordinateVersion);
+    const display = displayPolygons(polygons, records.rows);
+    const represented = new Set(display.flatMap(group=>group.rows.map(row=>row.id))).size;
+    result = { records, s, allTitles, vacant, apt, now, year, area, sources, cards, coverage, selection, snapshot, polygons, display };
     el('kpis').replaceChildren();
     cards.forEach(([name, value, age]) => {
       const box = age ? action('', () => setFilter({ key:'threshold', label:`${age}년 이상`, age:Number(age) }), el('kpis')) : node('div', null, el('kpis'));
       box.className = 'aa-kpi'; node('span', name, box); node('strong', value, box);
     });
-    el('coverage').textContent = coverage;
+    el('coverage').textContent = `${coverage} · 지도 도형이 없는 표제부 ${fmt(s.total-represented)}건은 목록과 집계에만 표시합니다.`;
     el('sources').textContent = `${sources}. ${rule} ${caveat} 검증 제외: 빈집 ${vacant?.invalid ?? UNKNOWN}건, 단지 ${apt?.invalid ?? UNKNOWN}건.`;
     el('results').hidden = false;
     renderCharts(); locations('vacant', vacant, vacantHeaders, vacantRow); locations('apt', apt, aptHeaders, aptRow);
@@ -257,7 +262,7 @@ export function openAnalysis(config) {
   function updateFilter() {
     if (!result) return;
     focus.clearLayers(); buildings.clearLayers();
-    renderMarkers();
+    renderPolygons();
     pins.bringToFront();
     el('unfilter').hidden = !filter;
     el('charts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', filter?.key === b.dataset.group && filter?.label === b.dataset.label));
@@ -280,7 +285,9 @@ export function openAnalysis(config) {
     if (!rows.length) { node('p','조건에 맞는 표제부가 없습니다.',panel); return; }
     const entries = rows.slice(page*25,page*25+25).map(({r,values}) => [...values,
       action('지도에서 보기', () => {
-        focus.clearLayers(); L.circleMarker(latLngs([r.point])[0],{color:colors.selected,radius:16}).addTo(focus);
+        focus.clearLayers();
+        const groups = displayPolygons(result.polygons,[r]);
+        for (const group of groups) L.geoJSON(group.geometry,{style:{color:colors.selected,weight:3,fillOpacity:.25,interactive:false}}).addTo(focus);
         map.panTo(latLngs([r.point])[0]); el('map').scrollIntoView({block:'nearest'});
       }), detailAction(r)]);
     table(panel,[...buildingHeaders,'위치','대장 조회'],entries,{ index:sortIndex,dir:direction,handlers:buildingHeaders.map((_,i) => () => {
@@ -288,10 +295,10 @@ export function openAnalysis(config) {
       panel.querySelectorAll('th button')[i]?.focus();
     }) });
   }
-  function showPointRows(rows, clustered) {
+  function showPolygonRows(rows, parcel) {
     const panel=el('registry'); panel.hidden=false;
-    panel.replaceChildren(node('h4',`${clustered?'인접 위치':'동일 위치'} 표제부 ${fmt(rows.length)}건`));
-    node('p','개별 건물이 아닌 주소 또는 지번 대표 위치입니다.',panel);
+    panel.replaceChildren(node('h4',`${parcel?'주소·필지 기준':'도로명주소 기준'} 표제부 ${fmt(rows.length)}건`));
+    node('p','폴리곤과 개별 표제부의 1:1 연결을 의미하지 않습니다.',panel);
     table(panel,['주소','건물·동명','표제부 PK','상세'],rows.map(r=>{
       const p=r.feature.properties;
       return [p.road||p.lot,[p.name,p.dong].filter(Boolean).join(' ')||UNKNOWN,r.id,detailAction(r)];
@@ -302,23 +309,14 @@ export function openAnalysis(config) {
     const p=r.feature.properties;
     return p.lot || p.road ? action('표제부 상세',()=>config.detail(p.lot||p.road,r.id,p.pnu)) : null;
   }
-  function renderMarkers() {
+  function renderPolygons() {
     buildings.clearLayers();
     if(!result)return;
-    const groups=new Map(), zoom=map.getZoom();
-    for(const r of filtered()) {
-      const xy=map.project(latLngs([r.point])[0],zoom);
-      const key=zoom>=17?r.point.join(','):`${Math.floor(xy.x/44)},${Math.floor(xy.y/44)}`;
-      if(!groups.has(key))groups.set(key,[]);
-      groups.get(key).push(r);
-    }
-    for(const rows of groups.values()) {
-      const text=String(rows.length);
-      const icon=L.divIcon({className:'aa-title-marker',html:text,iconSize:[30,30]});
-      L.marker(latLngs([rows[0].point])[0],{icon,title:`표제부 ${text}건`,alt:`표제부 ${text}건`}).on('click',()=>showPointRows(rows,zoom<17)).addTo(buildings);
+    for(const {geometry, rows, parcel} of filter ? displayPolygons(result.polygons,filtered()) : result.display) {
+      L.geoJSON(geometry,{style:{color:colors.building,weight:1.25,fillOpacity:.36},bubblingMouseEvents:false})
+        .on('click',()=>showPolygonRows(rows,parcel)).addTo(buildings);
     }
   }
-  map.on('zoomend',renderMarkers);
   el('search').oninput = () => { page=0; list(); };
   el('prev').onclick = () => { page--; list(); };
   el('next').onclick = () => { page++; list(); };

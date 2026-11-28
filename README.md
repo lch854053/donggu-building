@@ -18,7 +18,7 @@
 ## 지도 → 구역 종합분석
 
 - 다각형·원형 영역 안의 **주소·지번·필지 대표점**을 기준으로 건축HUB 개별 표제부를 집계합니다. 같은 좌표의 표제부도 PK마다 별개로 집계합니다. 대표점은 개별 건물의 실측 위치가 아니며, 표제부 건수는 물리적 건물 동수가 아닙니다.
-- 마커를 누르면 표제부 목록이 나타납니다. **표제부 상세**는 기존 상세 화면에서 정확한 문자열 PK를 다시 조회합니다. 일치하는 대장을 찾지 못하면 다른 건물로 대체하지 않습니다.
+- 지도와 PNG는 주소 원본의 건물 폴리곤을 표시합니다. 폴리곤을 누르면 해당 도로명주소 또는 필지 기준 표제부 목록이 나타납니다. 개별 폴리곤과 대장의 일대일 연결을 의미하지 않으며, 도형이 없어도 대표점이 확인된 표제부는 집계와 목록에 남습니다. **표제부 상세**는 정확한 문자열 PK로 다시 조회합니다.
 - 노후도, 용도·구조·층수, 추가 대장 속성, 빈집·공동주택을 표시합니다. 빈집과 단지는 별도 단위입니다. 동구 전체 비교는 위치 미확인 표제부도 포함하며, 선택 구역은 위치 확인 건만 포함합니다. 이로 인한 표본 차이에 유의해야 합니다.
 - 엑셀과 PNG는 선택 영역 전체를 저장합니다. 건물윤곽지도는 별도 탭으로 유지됩니다. 공식 행정동 경계가 없어 행정동 선택과 동구 전체 밀도는 산출하지 않습니다.
 
@@ -26,7 +26,7 @@
 
 ```sh
 npm ci
-node scripts/import-registry-addresses.mjs /path/to/TL_SPBD_BULD.shp
+node scripts/import-registry-addresses.mjs /path/to/TL_SPBD_BULD.shp .cache/registry-points/address.json data/registry-polygons.json
 REGISTRY_SAMPLE=10900 ADDRESS_POINTS=.cache/registry-points/address.json node scripts/collect-registry-points.mjs
 ADDRESS_POINTS=.cache/registry-points/address.json PARCEL_LIMIT=30 node scripts/collect-registry-points.mjs
 node --test test/*.test.js
