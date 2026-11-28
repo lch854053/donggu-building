@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <div class="wrap">
@@ -489,6 +489,7 @@
     <div class="b-subtabs map-subtabs">
       <button class="b-subtab active" data-map-sub="general" onclick="switchMapSubtab('general')">일반지도</button>
       <button class="b-subtab" data-map-sub="figure" onclick="switchMapSubtab('figure')">건물윤곽지도</button>
+      <button class="b-subtab" data-map-sub="area" onclick="switchMapSubtab('area')">구역 종합분석</button>
     </div>
     <div id="map-sub-general" class="map-subpanel">
     <div class="map-layout">
@@ -614,6 +615,26 @@
         </div>
       </div>
     </div><!-- /map-sub-figure -->
+    <section id="map-sub-area" class="area-panel" hidden aria-labelledby="area-title">
+      <h2 id="area-title">구역 종합분석</h2>
+      <div class="area-tools" role="group" aria-label="구역 그리기">
+        <button type="button" data-shape="polygon" aria-pressed="true">다각형 선택</button>
+        <button type="button" data-shape="circle" aria-pressed="false">반경 선택</button>
+        <button type="button" data-action="undo">한 단계 취소</button>
+        <button type="button" data-action="reset">초기화</button>
+      </div>
+      <p class="area-help" role="status"></p>
+      <div class="area-map-wrap">
+        <div id="area-map" aria-label="분석 구역 선택 지도" aria-describedby="area-keyboard"></div>
+        <button type="button" class="area-center" data-action="center" id="area-keyboard" title="방향키로 지도를 이동한 뒤 지도 중앙을 선택할 수 있습니다.">지도 중앙 선택</button>
+      </div>
+      <div class="area-actions">
+        <label class="area-radius" hidden>반경 (m) <input type="number" min="1" max="20000" step="1" value="500"></label>
+        <button type="button" data-action="run">구역 분석</button>
+      </div>
+      <p class="area-status" role="status"></p>
+      <div class="area-results" hidden></div>
+    </section>
   </div><!-- /tab-map -->
 
   <div class="footnote">
@@ -4435,10 +4456,7 @@ function initMapLeaflet(){
     // SVG는 대형 폴리곤도 정상 렌더 + onEachFeature 클릭 핸들러로 클릭 동작.
   });
   M_MAP = map;
-  const blank = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-  // bounds 옵션으로 동구 경계 바깥 타일은 아예 요청하지 않음 → 로딩 단축
-  M_TILE.push(L.tileLayer('/api/vworld-tile?layer=Satellite&z={z}&y={y}&x={x}', { maxZoom:19, bounds:MAP_BOUNDS, errorTileUrl:blank }).addTo(map));
-  M_TILE.push(L.tileLayer('/api/vworld-tile?layer=Hybrid&z={z}&y={y}&x={x}',    { maxZoom:19, bounds:MAP_BOUNDS, errorTileUrl:blank }).addTo(map));
+  M_TILE.push(...addGeneralBasemap(map));
   map.setView(MAP_CENTER, MAP_DEFAULT_ZOOM);
 
   // 동구 전체가 화면에 딱 들어오는 줌 수준을 산출 → 이를 최대 축소 한계로 사용
@@ -4481,6 +4499,14 @@ function initMapLeaflet(){
     if(target && target.closest && target.closest('.leaflet-overlay-pane')) return;
     closeMapCard();
   });
+}
+
+function addGeneralBasemap(map){
+  const blank = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+  return ["Satellite", "Hybrid"].map(layer => L.tileLayer(
+    `/api/vworld-tile?layer=${layer}&z={z}&y={y}&x={x}`,
+    { maxZoom:19, bounds:MAP_BOUNDS, errorTileUrl:blank }
+  ).addTo(map));
 }
 
 // ── 검색 실행 (사이드 패널 "조회" 버튼) ──
@@ -5250,16 +5276,31 @@ function setFigureGroundShape(shape){
   setTimeout(()=>FG_MAP?.invalidateSize(), 60);
 }
 
+let areaPanelPromise;
 function switchMapSubtab(which){
-  if(!["general","figure"].includes(which)) which = "general";
+  if(!["general","figure","area"].includes(which)) which = "general";
   MAP_SUBTAB = which;
   document.querySelectorAll("[data-map-sub]").forEach(button => {
     button.classList.toggle("active", button.dataset.mapSub === which);
   });
   document.getElementById("map-sub-general").style.display = which === "general" ? "" : "none";
   document.getElementById("map-sub-figure").style.display = which === "figure" ? "" : "none";
+  document.getElementById("map-sub-area").hidden = which !== "area";
   if(which === "general") initMapTab();
-  else initFigureGroundMap();
+  else if(which === "figure") initFigureGroundMap();
+  else {
+    areaPanelPromise ||= import('./map-area.js').then(({mountAreaPanel}) => mountAreaPanel({
+      L, bounds:MAP_BOUNDS, center:M_MAP?.getCenter() || MAP_CENTER,
+      zoom:M_MAP?.getZoom() || MAP_DEFAULT_ZOOM, addBasemap:addGeneralBasemap,
+      fetchDemolDong, mergeDemol, demolDedupeKey,
+    }));
+    areaPanelPromise.then(map => {
+      if(MAP_SUBTAB === "area") map.invalidateSize();
+    }).catch(() => {
+      areaPanelPromise = null;
+      document.querySelector('.area-status').textContent = '분석 지도를 열지 못했습니다. 다른 지도 탭으로 이동한 뒤 다시 열어 주세요.';
+    });
+  }
 }
 
 async function initFigureGroundMap(){
