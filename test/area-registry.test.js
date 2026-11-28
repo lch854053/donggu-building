@@ -30,3 +30,14 @@ test('verified snapshot counts the title at 계림동 1648 once for both outline
   assert.deepEqual(selectParcelTitles(rows,snapshot.parcels),{total:1,matched:1,rows:[[1,'벽돌구조']]});
   assert.ok(rows.every(({feature})=>!snapshot.records[feature.id]));
 });
+
+test('multi-building parcels require mutually unique year and purpose, including known outlines', () => {
+  const other = { id:'other', properties:{ ...f.properties, year:1980 } };
+  const title = { ...r, useAprDay:'19800122', grndFlrCnt:2 };
+  assert.deepEqual(buildRegistrySupplement([f,other],[r,title]), {
+    outline:{floors:1,structure:'벽돌구조'}, other:{floors:2,structure:'벽돌구조'},
+  });
+  assert.deepEqual(buildRegistrySupplement([f,{...other,properties:{...other.properties,year:null}}],[r,title]),{});
+  assert.deepEqual(buildRegistrySupplement([f],[r,{...title,useAprDay:''}]),{});
+  assert.deepEqual(buildRegistrySupplement([f,{...other,properties:{...f.properties,floors:1,structure:'벽돌구조'}}],[r]),{});
+});

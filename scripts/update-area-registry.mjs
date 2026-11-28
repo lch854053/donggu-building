@@ -7,8 +7,14 @@ const origin = new URL(process.env.BASE_URL || 'https://donggu-building.vercel.a
 const root = 'data/figure-ground/';
 const manifest = await read(root + 'manifest.json');
 const features = (await Promise.all(manifest.cells.map(async c => (await read(root + c.file)).features))).flat();
-const codes = [...new Set(features.filter(f => !f.properties.floors || !f.properties.structure)
+const allCodes = [...new Set(features.filter(f => !f.properties.floors || !f.properties.structure)
   .map(f => f.properties.pnu?.slice(5,10)).filter(code => /^\d{5}$/.test(code)))].sort();
+const path = 'data/area-registry.json';
+const only = process.env.AREA_REGISTRY_CODES;
+const codes = only ? [...new Set(only.split(','))] : allCodes;
+if (codes.some(code => !allCodes.includes(code))) throw new Error('Invalid AREA_REGISTRY_CODES');
+const previous = only ? await read(path) : null;
+if (previous && previous.footprintVersion !== manifest.generatedAt) throw new Error('Targeted refresh needs a snapshot for this footprint version');
 const rows = [];
 const failedCodes = [];
 async function page(code, pageNo) {
@@ -52,9 +58,15 @@ await Promise.all(Array.from({length:3}, async () => {
 }));
 const records = buildRegistrySupplement(features, rows);
 if (!Object.keys(records).length) throw new Error('No matching registry records');
-const path = 'data/area-registry.json';
-if (failedCodes.length && process.env.ALLOW_PARTIAL !== '1') throw new Error(`Snapshot not replaced: ${failedCodes.join(', ')}`);
+if (failedCodes.length && (only || process.env.ALLOW_PARTIAL !== '1')) throw new Error(`Snapshot not replaced: ${failedCodes.join(', ')}`);
 const parcels = buildParcelTitles(features, rows);
-await writeFile(new URL(path+'.next',base), JSON.stringify({ source:'국토교통부 건축HUB 표제부', collectedAt:new Date().toISOString(), footprintVersion:manifest.generatedAt, failedCodes:failedCodes.sort(), records, parcels })+'\n');
+if (previous) {
+  for (const f of features) if (!codes.includes(f.properties.pnu?.slice(5,10)) && previous.records[f.id]) records[f.id] = previous.records[f.id];
+  for (const [pnu, values] of Object.entries(previous.parcels)) if (!codes.includes(pnu.slice(5,10))) parcels[pnu] = values;
+  failedCodes.push(...previous.failedCodes.filter(code => !codes.includes(code)));
+}
+const collectedAt = new Date().toISOString();
+const districtDates = previous ? { ...previous.districtDates, ...Object.fromEntries(codes.map(code => [code, collectedAt])) } : {};
+await writeFile(new URL(path+'.next',base), JSON.stringify({ source:'국토교통부 건축HUB 표제부', collectedAt:previous?.collectedAt || collectedAt, districtDates, footprintVersion:manifest.generatedAt, failedCodes:failedCodes.sort(), records, parcels })+'\n');
 await rename(new URL(path+'.next',base), new URL(path,base));
 console.log(`${rows.length} titles → ${Object.keys(records).length} footprints`);
