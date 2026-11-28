@@ -192,7 +192,14 @@ export function mountAreaPanel(api) {
   addBasemap(map);
   map.attributionControl.addAttribution('VWorld');
   const drawing = L.layerGroup().addTo(map);
-  const matches = L.layerGroup().addTo(map);
+  const footprintPane = map.createPane('areaFootprints');
+  footprintPane.style.zIndex = '390'; // Above the basemap, below the selection outline.
+  footprintPane.style.pointerEvents = 'none';
+  const matches = L.geoJSON(null, {
+    pane:'areaFootprints', renderer:L.canvas({pane:'areaFootprints'}), interactive:false,
+    filter:feature => ['Polygon', 'MultiPolygon'].includes(feature.geometry?.type),
+    style:{color:'#164365', weight:1, opacity:0.95, fillColor:'#77c5ff', fillOpacity:0.75},
+  }).addTo(map);
   const status = find('.area-status');
   const results = find('.area-results');
   const radius = find('.area-radius input');
@@ -261,10 +268,12 @@ export function mountAreaPanel(api) {
     try {
       const result = await analyze(shape, api, active.signal);
       renderResult(results, result, status);
-      for (const {point} of (result.vacant || [])) L.circleMarker(latLng(point), {radius:5, color:'#fff', weight:2,
-        fillColor:'#be633e', fillOpacity:1, interactive:false}).addTo(matches);
-      status.textContent = !result.buildings && !result.vacant && !result.apt && !result.demolished
-        ? '자료를 불러오지 못했습니다. 다시 분석해 주세요.' : '집계가 완료되었습니다.';
+      matches.addData(result.buildings?.hits.map(({row}) => row) ?? []);
+      const shown = matches.getLayers().length;
+      status.textContent = result.buildings
+        ? `지도에 건물 윤곽 ${number(shown)}동을 표시했습니다.${result.buildings.failed ? ' 일부 건물 데이터는 조회하지 못했습니다.' : ''}`
+        : !result.vacant && !result.apt && !result.demolished
+          ? '자료를 불러오지 못했습니다. 다시 분석해 주세요.' : '집계가 완료되었으나 건물 윤곽 데이터는 불러오지 못했습니다.';
     } catch (err) {
       if (!active.signal.aborted) status.textContent = '분석하지 못했습니다. 다시 시도해 주세요.';
     } finally {
