@@ -1,3 +1,18 @@
+export function parcelAddress(address) {
+  const m = String(address).match(/(?:^|\s)동구\s+(\S+동)\s+(산\s*)?(\d+)(?:-(\d+))?(?:\s*번지)?$/);
+  return m && `${m[1]} ${m[2] ? '산' : ''}${Number(m[3])}${Number(m[4]) ? `-${Number(m[4])}` : ''}`;
+}
+
+export function groupPermitParcels(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = parcelAddress(row.address) || Symbol();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return [...groups.values()];
+}
+
 export const sources = {
   arch: { label: '건축인허가', endpoint: 'archpms', op: 'getApBasisOulnInfo', stages: [['건축허가', 'archPmsDay', 'pmsDay'], ['착공', 'realStcnsDay', 'stcnsDay'], ['사용승인', 'useAprDay']] },
   housing: { label: '주택인허가', endpoint: 'hspms', op: 'getHpBasisOulnInfo', stages: [['사업계획 승인', 'apprvDay'], ['착공', 'stcnsDay'], ['사용검사', 'useInsptDay']] },

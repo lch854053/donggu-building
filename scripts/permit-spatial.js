@@ -1,7 +1,5 @@
-export function parcelAddress(address) {
-  const m = String(address).match(/(?:^|\s)동구\s+(\S+동)\s+(산\s*)?(\d+)(?:-(\d+))?(?:\s*번지)?$/);
-  return m && `${m[1]} ${m[2] ? '산' : ''}${Number(m[3])}${Number(m[4]) ? `-${Number(m[4])}` : ''}`;
-}
+import { parcelAddress } from '../permit-trends.js';
+export { parcelAddress };
 
 function ringLocation([x, y], ring) {
   let inside = false;

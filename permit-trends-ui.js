@@ -1,4 +1,4 @@
-import { sources, filterPermitPublication } from './permit-trends.js?v=5';
+import { sources, filterPermitPublication, groupPermitParcels } from './permit-trends.js?v=9';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
@@ -6,7 +6,7 @@ const form = el('form');
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
 const yearNow = Number(today.slice(0, 4));
 const pageSize = 50;
-let rows = [], page = 1, report;
+let rows = [], groups = [], page = 1, report;
 let sourceKey = 'arch', request, publication;
 const sourceTabs = document.querySelectorAll('#tab-permits [data-permit-source]');
 
@@ -39,30 +39,25 @@ function element(tag, text) {
 }
 
 function renderPage() {
-  const last = Math.max(1, Math.ceil(rows.length / pageSize));
-  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
+  const last = Math.max(1, Math.ceil(groups.length / pageSize));
+  const visible = groups.slice((page - 1) * pageSize, page * pageSize);
   el('page').textContent = `${page} / ${last}`;
   el('prev').disabled = page <= 1;
   el('next').disabled = page >= last;
   el('pager').hidden = last === 1;
-  el('body').replaceChildren(...visible.map(row => {
+  el('body').replaceChildren(...visible.flatMap(group => group.map((row, index) => {
     const tr = element('tr');
-    for (const value of [row.day, row.address, row.stage, row.kind, row.use, row.area ? `${number(row.area)} ㎡` : '']) tr.append(element('td', value || '—'));
-    const cell = element('td', row.address ? null : '—');
-    if (row.address) {
-      const link = element('a', '지도 검색');
-      link.href = `https://map.kakao.com/?q=${encodeURIComponent(row.address)}`;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.setAttribute('aria-label', `${row.address} 카카오맵 검색 (새 창)`);
-      cell.append(link);
+    if (index === 0) {
+      const cell = element('td', row.address || '—');
+      cell.rowSpan = group.length;
+      tr.append(cell);
     }
-    tr.append(cell);
+    for (const value of [row.day, row.stage, row.kind, row.use, row.area ? `${number(row.area)} ㎡` : '']) tr.append(element('td', value || '—'));
     return tr;
-  }));
+  })));
   if (!visible.length) {
     const tr = element('tr'), td = element('td', '해당 조건의 이력이 없습니다.');
-    td.colSpan = 7;
+    td.colSpan = 6;
     tr.append(td);
     el('body').append(tr);
   }
@@ -226,18 +221,21 @@ function render() {
   const cutoff = publication.updatedAt ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(publication.updatedAt)) : today;
   const start = `${year}-01-01`, end = `${year}-12-31` < cutoff ? `${year}-12-31` : cutoff;
   const prevStart = `${year - 1}-01-01`, prevEnd = `${year - 1}${end.slice(4)}`.replace(/-02-29$/, '-02-28');
-  const matches = r => (!el('dong').value || r.dong === el('dong').value) && (!el('use').value || r.use === el('use').value);
+  const matches = r => !el('dong').value || r.dong === el('dong').value;
   rows = filterPermitPublication(publication, start, end).filter(matches);
+  groups = groupPermitParcels(rows);
   const previous = filterPermitPublication(publication, prevStart, prevEnd).filter(matches);
   const primary = source.stages[0][0], permits = rows.filter(r => r.stage === primary);
-  report = { start, end, source: source.label, coverage: `마지막 정상 수집일 ${cutoff}`, dong: el('dong').value, use: el('use').value };
+  report = { start, end, source: source.label, coverage: `마지막 정상 수집일 ${cutoff}`, dong: el('dong').value };
   status.textContent = `${start} ~ ${end} · ${report.coverage}${publication.boundaryDate ? ` · 좌표 보완: ${publication.boundaryDate} 행정동 경계 기준` : ''}`;
   el('dong-heading').textContent = `행정동별 ${primary} 현황`;
-  el('kind-heading').textContent = sourceKey === 'arch' ? '건축행위별 현황' : '사업 구분별 현황';
+  el('breakdown').hidden = sourceKey !== 'arch';
   renderSummary(source, previous);
   trend(source.stages, Number(end.slice(5, 7)));
-  useChart(permits);
-  bars('kinds', countsFor(permits, 'kind'));
+  if (sourceKey === 'arch') {
+    useChart(permits);
+    bars('kinds', countsFor(permits, 'kind'));
+  }
   bars('chart', countsFor(permits, 'dong'));
   page = 1;
   renderPage();
@@ -262,10 +260,8 @@ async function load() {
     const year = String(Math.min(yearNow, Number(cutoff.slice(0, 4))));
     const years = [...new Set([year, ...events.map(r => r.day.slice(0, 4))])].sort().reverse();
     options('year', years.map(y => [y, `${y}년 전체`]), null, el('year').value || year);
-    for (const [id, placeholder] of [['dong', '전체 행정동'], ['use', '전체 용도']]) {
-      const values = [...new Set(events.map(r => r[id]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
-      options(id, values.map(v => [v, v]), placeholder, el(id).value);
-    }
+    const dongs = [...new Set(events.map(r => r.dong).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+    options('dong', dongs.map(v => [v, v]), '전체 행정동', el('dong').value);
     publication = data;
     render();
   } catch {
@@ -298,6 +294,6 @@ el('export').addEventListener('click', () => {
   }
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows.map(r => ({ 일자: r.day, 행정동: r.dong, 소재지: r.address, 단계: r.stage, '원본 구분': r.kind, 주용도: r.use, '연면적(㎡)': r.area }))), '상세 이력');
-  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([{ 출처: report.source, 시작일: report.start, 종료일: report.end, 조회범위: report.coverage, 행정동: report.dong || '전체', 주용도: report.use || '전체' }]), '조회 정보');
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([{ 출처: report.source, 시작일: report.start, 종료일: report.end, 조회범위: report.coverage, 행정동: report.dong || '전체' }]), '조회 정보');
   XLSX.writeFile(book, `인허가_동향_${report.start}_${report.end}.xlsx`);
 });

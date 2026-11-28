@@ -486,13 +486,12 @@
       <form id="pt-form" class="permit-controls">
         <label>연도<select id="pt-year"></select></label>
         <label>행정동<select id="pt-dong"><option value="">전체 행정동</option></select></label>
-        <label>주용도<select id="pt-use"><option value="">전체 용도</option></select></label>
       </form>
       <p id="pt-status" role="status"></p>
       <div id="pt-results" hidden>
         <dl id="pt-summary" class="permit-summary"></dl>
         <section class="permit-section"><h3>월별 인허가 추이</h3><div id="pt-trend"></div></section>
-        <div class="permit-section permit-breakdown">
+        <div class="permit-section permit-breakdown" id="pt-breakdown">
           <section><h3>주용도별 현황</h3><div id="pt-uses"></div></section>
           <section><h3 id="pt-kind-heading">건축행위별 현황</h3><ul id="pt-kinds" class="permit-chart"></ul></section>
         </div>
@@ -502,7 +501,7 @@
         <section class="permit-section">
         <div class="permit-controls permit-detail-head"><h3>전체 인허가 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
         <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
-          <table><thead><tr><th scope="col">일자</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">구분</th><th scope="col">주용도</th><th scope="col">연면적</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
+          <table><thead><tr><th scope="col">소재지</th><th scope="col">일자</th><th scope="col">단계</th><th scope="col">구분</th><th scope="col">주용도</th><th scope="col">연면적</th></tr></thead><tbody id="pt-body"></tbody></table>
         </div>
         <div class="permit-controls" id="pt-pager" hidden><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
         </section>
@@ -692,7 +691,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=8"></script>
+<script type="module" src="permit-trends-ui.js?v=9"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)
