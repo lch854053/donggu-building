@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 <div class="wrap">
@@ -482,7 +482,7 @@
     <div class="card permit-panel">
       <div class="card-head"><h2><span class="num-tag" aria-hidden="true">허</span><span id="pt-heading">건축인허가 동향</span></h2></div>
       <div class="card-body">
-      <p>매주 수집한 인허가 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
+      <p id="pt-intro">매주 수집한 인허가 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
       <form id="pt-form" class="permit-controls">
         <label>연도<select id="pt-year"></select></label>
         <label>행정동<select id="pt-dong"><option value="">전체 행정동</option></select></label>
@@ -501,7 +501,7 @@
         <section class="permit-section">
         <div class="permit-controls permit-detail-head"><h3>전체 인허가 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
         <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
-          <table><thead><tr><th scope="col">소재지</th><th scope="col">일자</th><th scope="col">단계</th><th scope="col">구분</th><th scope="col">주용도</th><th scope="col">연면적</th></tr></thead><tbody id="pt-body"></tbody></table>
+          <table><thead><tr><th scope="col">소재지</th><th scope="col">일자</th><th scope="col" id="pt-stage-col">단계</th><th scope="col" id="pt-kind-col">구분</th><th scope="col">주용도</th><th scope="col" id="pt-area-col">연면적</th></tr></thead><tbody id="pt-body"></tbody></table>
         </div>
         <div class="permit-controls" id="pt-pager" hidden><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
         </section>
@@ -691,7 +691,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=9"></script>
+<script type="module" src="permit-trends-ui.js?v=10"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)

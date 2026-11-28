@@ -22,7 +22,15 @@ function trimItem(item) {
 // resultCode "00"(정상)·"03"(데이터 없음)만 통과.
 export function unwrapGov(text, endpoint) {
   let data;
-  try { data = JSON.parse(text); }
+  try {
+    if (endpoint === 'getHpBasisOulnInfo' || endpoint === 'getHpActOulnInfo') {
+      // JSON.parse on Node 20 would round a 22-digit register ID before a reviver sees it.
+      // Quote only this field's numeric token; the second alternative skips complete JSON strings.
+      text = text.replace(/("mgmHsrgstPk"\s*:\s*)(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=\s*[,}])|"(?:[^"\\]|\\.)*"/g,
+        (token, field, value) => field ? `${field}"${value}"` : token);
+    }
+    data = JSON.parse(text);
+  }
   catch { throw new Error(`${endpoint} 응답 파싱 실패: ${text.slice(0, 120)}`); }
 
   // 인증/트래픽 한도 초과 등은 봉투 밖 cmmMsgHeader 로 옴

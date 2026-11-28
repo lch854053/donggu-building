@@ -12,6 +12,7 @@
 - K-APT 및 동구 공동주택 현황 검색
 - 철거·멸실 이력과 폐쇄말소대장 조회
 - 빈집 등급·위치 및 KOSIS·SGIS·한국부동산원 통계 제공
+- 건축·주택 인허가 주간 수집 자료 조회 및 엑셀 다운로드
 - VWorld 건물 footprint 기반 Figure-Ground 테마지도 제공
 
 ## 로컬 실행
@@ -81,6 +82,9 @@ node --test
 | `npm run import-footprints -- --shp-dir=<폴더>` | 주소기반산업지원서비스 AL_D010 SHP에서 건물 도형 갱신 |
 | `npm run import-road-footprints -- --shp-dir=<폴더> --facility-dbf=<파일>` | 도로명주소 건물 SHP 보정 및 건축물 용도·승인연도 결합 |
 | `npm run update-officetel` | 건축인허가 기반 오피스텔 목록 |
+| `node scripts/update-permit-trends.js` | 건축·주택 인허가 이력, 주택 행위개요, 철거·멸실 자료 |
+
+주택 인허가 동향은 건축HUB 기본개요의 승인일(`apprvDay`)·착공일(`stcnsDay`)·사용검사일(`useInsptDay`)이 기재된 기록을 집계합니다. 기존 단지의 증축·시설 변경도 포함됩니다. `getHpActOulnInfo`의 행위 내용은 필지와 원본 관리주택대장PK가 양쪽에서 1:1로 일치할 때 해당 기록에 붙입니다. 연결되지 않은 행위개요는 같은 지번의 참고 자료로만 제공하며, 생성일(`crtnDay`)을 승인일로 집계하지 않습니다.
 
 `import-road-footprints`에 `--registry-shp=<D198 SHP>`와 `--registry-csv=<D199 CSV>`를 함께 지정하면 현재 Figure-Ground에 없는 건축물대장 도형만 보완합니다. CSV의 용도·사용승인연도는 보완 도형 속성에 결합되며, 원본 SHP·CSV는 저장소에 포함하지 않습니다.
 
