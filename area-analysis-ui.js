@@ -1,4 +1,4 @@
-import { UNKNOWN, GROUPS, normalizedPnu, matchingCells, selectionPolygon, selectionCircle, indexBuildings, selectBuildings, buildingValues, summarize, selectLocations } from './area-analysis.js';
+import { UNKNOWN, GROUPS, normalizedPnu, matchingCells, selectionPolygon, selectionCircle, indexBuildings, selectBuildings, buildingValues, summarize, selectLocations, registryParcelParams, parcelRegistryRows } from './area-analysis.js';
 
 const el = id => document.getElementById('aa-' + id);
 const fmt = (v, decimals = 0) => v == null ? UNKNOWN : v.toLocaleString('ko-KR', { maximumFractionDigits: decimals });
@@ -71,7 +71,7 @@ function table(parent, headers, rows, sort) {
     row.forEach(value => { const td = tr.insertCell(); if (value instanceof Node) td.append(value); else td.textContent = value ?? UNKNOWN; });
   }
 }
-const buildingHeaders = ['PNU 지번', '건물명', '주용도 분류', '구조', '지상층', '사용승인연도', '경과연수', '연면적(㎡)', 'PNU', '건물 ID'];
+const buildingHeaders = ['PNU 지번', '건물명', '주용도 분류', '구조 (윤곽 자료)', '지상층 (윤곽 자료)', '사용승인연도', '경과연수', '연면적(㎡)', 'PNU', '건물 ID'];
 const vacantHeaders = ['공개 지번', '등급', '건축연도', '위치 기준'];
 const aptHeaders = ['단지명', '유형', '단지 전체 세대수', '사용승인연도', '위치 기준'];
 const vacantRow = r => [r.jibun || r.doro, r.grade, r.year || null, r.overlap];
@@ -103,8 +103,10 @@ export function openAnalysis(config) {
   const footprint = { color: colors.building, weight: 1, fillOpacity: .48, interactive: false };
   let revision = 0, mode = null, draft = null, vertices = [], center = null, zone = null, result = null, baseline = null;
   let filter = null, page = 0, sortIndex = 9, direction = 1;
+  let registryRequest = 0;
   const latLngs = values => values.map(([x,y]) => [y,x]);
   function clearResult() {
+    registryRequest++; el('registry').hidden = true; el('registry').replaceChildren();
     revision++; result = null; filter = null; page = 0; buildings.clearLayers(); pins.clearLayers(); focus.clearLayers();
     el('results').hidden = true; el('kpis').replaceChildren(node('p', '구역을 지정하면 결과가 표시됩니다.'));
     el('coverage').textContent = ''; el('charts').replaceChildren(); el('comparison').replaceChildren();
@@ -293,11 +295,34 @@ export function openAnalysis(config) {
       action('지도에서 보기', () => {
         focus.clearLayers(); L.geoJSON(r.feature, {style:{ ...footprint,color:colors.selected,weight:3 }}).addTo(focus);
         map.panTo(latLngs([r.point])[0]); el('map').scrollIntoView({block:'nearest'});
-      }), values[0] ? action('필지 상세조회', () => config.detail(values[0])) : null]);
-    table(panel,[...buildingHeaders,'위치','대장 조회'],entries,{ index:sortIndex,dir:direction,handlers:buildingHeaders.map((_,i) => () => {
+      }), registryParcelParams(values[8]) && (values[3] == null || values[4] == null)
+        ? action('필지 층수·구조 확인', () => showParcelRegistry(values[8], values[0])) : '—',
+      values[0] ? action('필지 상세조회', () => config.detail(values[0])) : null]);
+    table(panel,[...buildingHeaders,'위치','누락 속성 확인','대장 조회'],entries,{ index:sortIndex,dir:direction,handlers:buildingHeaders.map((_,i) => () => {
       direction = i === sortIndex ? -direction : 1; sortIndex=i; page=0; list();
       panel.querySelectorAll('th button')[i]?.focus();
     }) });
+  }
+  async function showParcelRegistry(pnu, address) {
+    const params = registryParcelParams(pnu);
+    if (!params) return;
+    const token = ++registryRequest, panel = el('registry');
+    panel.hidden = false;
+    panel.replaceChildren(node('h4', `${address || pnu} · 건축물대장 표제부`));
+    const message = node('p', '필지 표제부를 조회하고 있습니다…', panel);
+    panel.scrollIntoView({ block:'nearest' });
+    try {
+      const rows = await cached('registry:' + normalizedPnu(pnu), async () => {
+        const response = await config.registry(params);
+        if (response.error) throw new Error(response.error);
+        return parcelRegistryRows(response.titles, pnu);
+      });
+      if (token !== registryRequest) return;
+      message.textContent = rows.length ? '필지에서 확인된 대장 값입니다. 건물 윤곽과 대장 행을 개별 연결할 수 없어 윤곽 통계와 내보내기에는 반영하지 않습니다.' : '이 필지와 정확히 일치하는 표제부가 없습니다.';
+      if (rows.length) table(panel, ['대장 구분', '지상층수', '주구조'], rows.map(r => [r.name, r.floors == null ? null : `${r.floors}층`, r.structure]));
+    } catch {
+      if (token === registryRequest) message.textContent = '표제부를 불러오지 못했습니다. 다시 시도해 주세요.';
+    }
   }
   el('search').oninput = () => { page=0; list(); };
   el('prev').onclick = () => { page--; list(); };

@@ -9,6 +9,23 @@ export const GROUPS = {
 export const intersects = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 export const matchingCells = (manifest, bounds) => manifest.cells.filter(c => !bounds || !c.extent || intersects(c.extent, bounds));
 export const normalizedPnu = value => /^(29110|12210)\d{5}[12]\d{8}$/.test(value || '') ? value.replace(/^29110/, '12210') : null;
+export function registryParcelParams(value) {
+  const pnu = normalizedPnu(value);
+  return pnu && { sigunguCd:pnu.slice(0,5), bjdongCd:pnu.slice(5,10), platGbCd:pnu[10] === '2' ? '1' : '0', bun:pnu.slice(11,15), ji:pnu.slice(15) };
+}
+
+export function parcelRegistryRows(titles, value) {
+  const parcel = registryParcelParams(value);
+  if (!parcel) return [];
+  return titles.filter(row => {
+    const code = String(row.sigunguCd).replace(/^29110$/, '12210');
+    return code === parcel.sigunguCd && ['bjdongCd', 'platGbCd', 'bun', 'ji'].every(key => String(row[key]) === parcel[key]);
+  }).map(row => ({
+    name: String(row.dongNm || row.bldNm || row.mainAtchGbCdNm || '').trim() || UNKNOWN,
+    structure: String(row.strctCdNm || '').trim() || UNKNOWN,
+    floors: Number.isInteger(Number(row.grndFlrCnt)) && Number(row.grndFlrCnt) > 0 ? Number(row.grndFlrCnt) : null,
+  }));
+}
 const coordinate = p => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
