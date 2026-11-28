@@ -83,6 +83,20 @@ export function selectRows(rows, shape, key) {
 }
 
 export const ageLabels = ['10년 미만', '10~19년', '20~29년', '30~39년', '40년 이상', '연도 미확인'];
+
+export function buildingCategory(properties, key) {
+  return String(properties?.[key] ?? '').trim() || '미확인';
+}
+
+export function categoryCounts(buildings, key) {
+  const counts = new Map();
+  for (const {row} of buildings) {
+    const label = buildingCategory(row.properties, key);
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return [...counts].sort(([a, x], [b, y]) =>
+    a === '미확인' ? 1 : b === '미확인' ? -1 : y - x || a.localeCompare(b, 'ko'));
+}
 export function ageCounts(buildings, currentYear) {
   const bins = ageLabels.map(() => 0);
   for (const {row} of buildings) {
