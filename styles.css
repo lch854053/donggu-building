@@ -1,3 +1,51 @@
+  #map-sub-analysis [hidden]{display:none!important}
+  .aa-intro{margin:0 0 16px}
+  .aa-intro h2{font-size:25px;line-height:1.25;margin:4px 0 7px}
+  .aa-intro p,.aa-note{font-size:13px;color:var(--ink-soft)}
+  .aa-tools,.aa-section-head,.aa-pages,.aa-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .aa-tools{background:var(--card);border:1px solid var(--line);padding:10px;margin-bottom:7px}
+  .aa-tools button,.aa-results button{min-height:34px}
+  .aa-tools [aria-pressed=true]{background:var(--accent-deep);color:white}
+  #map-sub-analysis input,#map-sub-analysis select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line-2);border-radius:4px;padding:5px 7px}
+  #aa-radius{width:85px}
+  .aa-status{padding:7px 10px;margin:10px 0;background:var(--none-bg);color:var(--accent-deep);font-size:14px}
+  .aa-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  .aa-map-panel,.aa-dashboard,.aa-results{border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
+  .aa-map-panel{overflow:hidden}
+  #aa-map{height:clamp(420px,60vh,660px);background-color:#e8ece6;cursor:crosshair}
+  .aa-no-tiles .aa-legend::after{content:'배경지도 연결 불가';color:var(--err)}
+  .aa-legend{padding:8px 12px;color:var(--ink-soft);font-size:12px;gap:12px}
+  .aa-legend span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;background:#1d5e8c}
+  .aa-legend span:nth-child(2)::before{background:#17664f}
+  .aa-legend span:nth-child(3)::before{background:#a4322f}
+  .aa-handle{background:var(--card);border:3px solid #2866ae;border-radius:50%}
+  .aa-dashboard,.aa-results{padding:14px}
+  .aa-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0}
+  .aa-kpis>p{grid-column:1/-1;font-size:13px}
+  .aa-kpi{display:flex;flex-direction:column;gap:4px;text-align:left;padding:11px 13px;background:var(--paper);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;min-width:0}
+  button.aa-kpi{cursor:pointer}
+  .aa-kpi span{font-size:12px;color:var(--ink-soft)}
+  .aa-kpi strong{font-size:clamp(17px,3vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  #map-sub-analysis details{border-top:1px solid var(--line);margin-top:9px;padding-top:6px}
+  #map-sub-analysis summary{cursor:pointer;font-weight:600;padding:3px 0}
+  .aa-bar{display:grid;grid-template-columns:8ch minmax(0,1fr) minmax(11ch,auto);align-items:center;gap:8px;width:100%;padding:7px 4px;color:var(--ink);background:none;border:0;text-align:left;font:inherit;font-size:12px;cursor:pointer}
+  .aa-bar:hover,.aa-bar[aria-pressed=true]{background:var(--none-bg)}
+  .aa-bar b{text-align:right;font-variant-numeric:tabular-nums}
+  .aa-bar progress{width:100%;height:12px;accent-color:#4c779e}
+  .aa-bar[data-label="30~39년"] progress{accent-color:#ae671c}
+  .aa-bar[data-label="40년 이상"] progress{accent-color:#a34e3c}
+  .aa-results{margin-top:14px;font-size:13px}
+  .aa-section-head{justify-content:space-between;margin:9px 0 5px}
+  .aa-scroll{max-height:360px;overflow:auto}
+  .aa-scroll table{width:100%;border-collapse:collapse;font-size:12px}
+  .aa-scroll th,.aa-scroll td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .aa-scroll th{position:sticky;top:0;background:var(--paper);color:var(--ink)}
+  .aa-pages{justify-content:center;padding:8px}
+  @media(max-width:740px){
+    .aa-workspace{grid-template-columns:1fr}
+    #aa-map{height:clamp(290px,55vh,450px)}
+    .map-subtabs{flex-wrap:wrap}
+  }
   :root{
     --ink:#15263b;
     --ink-2:#2c4760;

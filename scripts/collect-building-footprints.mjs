@@ -1048,7 +1048,14 @@ async function writeDataset(features, mode, metadata = {}) {
     const collection = { type: "FeatureCollection", features: cell.features };
     const text = JSON.stringify(collection);
     await writeFile(join(nextDir, file), text + "\n", "utf8");
-    manifestCells.push({ id: cell.id, bounds: cell.bounds, count: cell.features.length, bytes: Buffer.byteLength(text), file });
+    // Grid membership uses the bbox center; a footprint can extend into another cell.
+    const extent = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const feature of cell.features) {
+      const b = geometryBounds(feature.geometry);
+      extent[0] = Math.min(extent[0], b[0]); extent[1] = Math.min(extent[1], b[1]);
+      extent[2] = Math.max(extent[2], b[2]); extent[3] = Math.max(extent[3], b[3]);
+    }
+    manifestCells.push({ id: cell.id, bounds: cell.bounds, extent, count: cell.features.length, bytes: Buffer.byteLength(text), file });
   }
   const manifest = {
     schemaVersion: 2,
