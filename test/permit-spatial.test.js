@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPermitGeocoder, locatePermitDong, parcelAddress } from '../scripts/permit-spatial.js';
+import { groupPermitParcels } from '../permit-trends.js';
+
+test('parcel groups preserve events and do not merge incomplete addresses or mountain lots with regular lots', () => {
+  const rows = ['광주 동구 학동 0131번지', '광주 동구 학동 산131번지', '전남광주통합특별시 동구 학동 131', '광주 동구 용산동 블록', '광주 동구 용산동 블록'].map(address => ({ address }));
+  assert.deepEqual(groupPermitParcels(rows), [[rows[0], rows[2]], [rows[1]], [rows[3]], [rows[4]]]);
+});
 
 const square = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
 const hole = [[2, 2], [3, 2], [3, 3], [2, 3], [2, 2]];
