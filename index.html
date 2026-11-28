@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <div class="wrap">
@@ -32,6 +32,7 @@
     <button class="tab active" id="tab-btn-building" onclick="switchTab('building')">건축물 조회</button>
     <button class="tab" id="tab-btn-housing" onclick="switchTab('housing')">공동주택 관리</button>
     <button class="tab" id="tab-btn-demol" onclick="switchTab('demol')">철거멸실대장</button>
+    <button class="tab" id="tab-btn-permits" onclick="switchTab('permits')">인허가 동향</button>
     <button class="tab" id="tab-btn-vacant" onclick="switchTab('vacant')">빈집현황</button>
     <button class="tab" id="tab-btn-stats" onclick="switchTab('stats')">통계</button>
     <button class="tab" id="tab-btn-map" onclick="switchTab('map')">지도</button>
@@ -390,6 +391,29 @@
       <div id="mPager" class="cpager"></div>
     </div>
   </div><!-- /tab-demol -->
+  <section id="tab-permits" style="display:none" aria-labelledby="pt-heading">
+    <div class="permit-panel">
+      <h2 id="pt-heading">건축·주택 인허가 동향</h2>
+      <p>원본에 날짜가 기록된 이력을 조회합니다. 허가·승인은 실제 건축물대장 변동을 뜻하지 않습니다.</p>
+      <form id="pt-form" class="permit-controls">
+        <label>시작일<input id="pt-start" type="date" required></label>
+        <label>종료일<input id="pt-end" type="date" required></label>
+        <label>출처<select id="pt-source"><option value="arch">건축인허가</option><option value="housing">주택인허가</option><option value="demol">철거·멸실 관리대장</option></select></label>
+        <button class="btn" type="submit">이력 조회</button>
+      </form>
+      <p id="pt-status" role="status">기간과 출처를 선택해 조회하세요.</p>
+      <div id="pt-results" hidden>
+        <dl id="pt-summary" class="permit-summary"></dl>
+        <h3>행정동별 이력 건수</h3>
+        <ul id="pt-chart" class="permit-chart"></ul>
+        <div class="permit-controls"><h3>상세 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
+        <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
+          <table><thead><tr><th scope="col">일자</th><th scope="col">행정동</th><th scope="col">소재지</th><th scope="col">단계</th><th scope="col">원본 구분</th><th scope="col">지도</th></tr></thead><tbody id="pt-body"></tbody></table>
+        </div>
+        <div class="permit-controls"><button type="button" id="pt-prev">이전</button><span id="pt-page" aria-live="polite"></span><button type="button" id="pt-next">다음</button></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== TAB 6: 빈집현황 ===== -->
   <div id="tab-vacant" style="display:none">
@@ -655,6 +679,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
+<script type="module" src="permit-trends-ui.js"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)
@@ -2107,7 +2132,7 @@ let B_SUBTAB = "bulk";
 
 /* ---- 탭 전환 (building / housing / demol / vacant / stats / map) ---- */
 function switchTab(which){
-  const tabs = ["building","housing","demol","vacant","stats","map"];
+  const tabs = ["building","housing","demol","permits","vacant","stats","map"];
   if(!tabs.includes(which)) which="building";
   for(const t of tabs){
     document.getElementById("tab-"+t).style.display = (t===which)?"block":"none";

@@ -1,0 +1,49 @@
+export const sources = {
+  arch: { label: '건축인허가', endpoint: 'archpms', op: 'getApBasisOulnInfo', stages: [['건축허가', 'archPmsDay', 'pmsDay'], ['착공', 'realStcnsDay', 'stcnsDay'], ['사용승인', 'useAprDay']] },
+  housing: { label: '주택인허가', endpoint: 'hspms', op: 'getHpBasisOulnInfo', stages: [['사업계획 승인', 'apprvDay'], ['착공', 'stcnsDay'], ['사용검사', 'useInsptDay']] },
+  demol: { label: '철거·멸실 관리대장', endpoint: 'archpms', op: 'getApDemolExtngMgmRgstInfo', stages: [['철거 종료', 'demolEndDay'], ['멸실', 'demolExtngDay']] },
+};
+
+export function permitDate(raw) {
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(raw ?? '').trim());
+  if (!m || Number(m[1]) < 1900) return '';
+  const day = `${m[1]}-${m[2]}-${m[3]}`;
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === day ? day : '';
+}
+
+export function permitEvents(source, records, mapping, start, end) {
+  const events = new Map();
+  for (const { row, bjd } of records) {
+    const address = String(row.platPlc || row.roadNmPlatPlc || '').trim();
+    const parcel = [row.bun, row.ji].map(v => /^\d{1,4}$/.test(String(v ?? '')) ? String(v).padStart(4, '0') : '');
+    const dong = String(row.platGbCd) === '0' && parcel.every(Boolean)
+      ? mapping.jibun2hdong?.[bjd + parcel.join('')] || '미분류' : '미분류';
+    const kind = String(row.archGbCdNm || row.demolExtngGbCdNm || '').trim();
+    const id = row.mgmPmsrgstPk ?? row.mgmHsrgstPk;
+    // Housing IDs may arrive as unsafe JSON numbers. Never use those alone as unique IDs.
+    const identity = id && (typeof id === 'string' || Number.isSafeInteger(id)) ? id : JSON.stringify(row);
+    for (const [stage, ...fields] of sources[source].stages) {
+      const day = fields.map(key => permitDate(row[key])).find(Boolean);
+      if (!day || day < start || day > end) continue;
+      const key = JSON.stringify([identity, bjd, row.platGbCd, parcel, address, kind, stage, day]);
+      events.set(key, { day, dong, address, stage, kind });
+    }
+  }
+  return [...events.values()].sort((a, b) => b.day.localeCompare(a.day) || a.address.localeCompare(b.address, 'ko'));
+}
+
+export async function collectPermitDong(fetchPage, limit = 100) {
+  const rows = [];
+  let expected;
+  for (let page = 1; page <= limit; page++) {
+    const { items, totalCount } = await fetchPage(page);
+    const total = Number(totalCount);
+    if (totalCount == null || totalCount === '' || !Number.isSafeInteger(total) || total < 0 || !Array.isArray(items) || (expected != null && total !== expected)) break;
+    expected = total;
+    if ((!items.length && rows.length < total) || rows.length + items.length > total) break;
+    rows.push(...items);
+    if (rows.length === total) return rows;
+  }
+  throw new Error('동별 인허가 조회 미완료');
+}

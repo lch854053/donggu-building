@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { collectPermitDong, permitDate, permitEvents } from '../permit-trends.js';
+
+test('only valid calendar dates qualify', () => {
+  assert.equal(permitDate(20240229), '2024-02-29');
+  for (const input of ['20230229', '00000000', '202401', '2024-13-01']) assert.equal(permitDate(input), '');
+});
+
+test('building stages have inclusive bounds and do not count scheduled dates', () => {
+  const bjd = '10100';
+  const row = { mgmPmsrgstPk: 123, platGbCd: '0', bun: '4', ji: '2', archGbCdNm: '증축', archPmsDay: '20240101', stcnsSchedDay: '20240201', useAprDay: '20241231' };
+  const events = permitEvents('arch', [{ bjd, row }, { bjd, row }], { jibun2hdong: { '1010000040002': '충장동' } }, '2024-01-01', '2024-12-31');
+  assert.deepEqual(events.map(e => [e.stage, e.dong, e.kind]), [['사용승인', '충장동', '증축'], ['건축허가', '충장동', '증축']]);
+});
+
+test('housing and demolition use source-specific dates', () => {
+  const read = (source, row) => permitEvents(source, [{ bjd: '10100', row }], {}, '2024-01-01', '2024-12-31').map(e => e.stage);
+  assert.deepEqual(read('housing', { apprvDay: '20240110', stcnsDay: '20240403', useInsptDay: '20241231' }), ['사용검사', '착공', '사업계획 승인']);
+  assert.deepEqual(read('demol', { demolStrtDay: '20240101' }), []);
+  assert.deepEqual(read('demol', { demolEndDay: '20240111' }), ['철거 종료']);
+});
+
+test('pagination rejects incomplete results and accepts an empty district', async () => {
+  assert.deepEqual(await collectPermitDong(async page => ({ items: [page], totalCount: 2 })), [1, 2]);
+  assert.deepEqual(await collectPermitDong(async () => ({ items: [], totalCount: 0 })), []);
+  await assert.rejects(collectPermitDong(async page => ({ items: page === 1 ? [1] : [], totalCount: 2 })));
+  await assert.rejects(collectPermitDong(async () => ({ items: [1], totalCount: 2 }), 1));
+});
