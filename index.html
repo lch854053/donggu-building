@@ -4612,9 +4612,9 @@ let spatialSearchPromise;
 let mapViewport = {center:MAP_CENTER, zoom:MAP_DEFAULT_ZOOM};
 function initMapTab(){
   const panel = document.getElementById('map-sub-general');
-  spatialSearchPromise ||= import('./map-search-ui.js?v=2').then(({mountSpatialSearch}) => {
+  spatialSearchPromise ||= import('./map-search-ui.js?v=3').then(({mountSpatialSearch}) => {
     const search = mountSpatialSearch(panel, {
-      L, bounds:MAP_BOUNDS, ...mapViewport, addGeneralBasemap,
+      L, ...mapViewport, addGeneralBasemap,
       showDetail:showMapDetailCard, closeDetail:closeMapCard,
     });
     M_MAP = search.map;
@@ -4634,11 +4634,11 @@ function initMapTab(){
   });
 }
 
-function addGeneralBasemap(map){
+function addGeneralBasemap(map, bounds = MAP_BOUNDS){
   const blank = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   return ["Satellite", "Hybrid"].map(layer => L.tileLayer(
     `/api/vworld-tile?layer=${layer}&z={z}&y={y}&x={x}`,
-    { maxZoom:19, bounds:MAP_BOUNDS, errorTileUrl:blank }
+    { maxZoom:19, bounds, errorTileUrl:blank }
   ).addTo(map));
 }
 
@@ -4982,8 +4982,6 @@ async function initFigureGroundMap(){
       preferCanvas:true,
       zoomControl:true,
       attributionControl:false,
-      maxBounds:MAP_BOUNDS,
-      maxBoundsViscosity:0.9,
       minZoom:11,
       maxZoom:19,
     }).setView(mapViewport.center, mapViewport.zoom);
