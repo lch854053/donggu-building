@@ -6,10 +6,10 @@ const rate = (n, d, scale = 1) => d > 0 ? n / d * scale : null;
 export const profileAxes = [
   {key: 'oldRatio', label: '노후도', unit: '%'},
   {key: 'development', label: '개발활동', unit: '㎡/㎢'},
-  {key: 'collectiveShare', label: '공동주택 비율', unit: '%'},
-  {key: 'vacancy', label: '빈집 비율', unit: '개소/백 동'},
-  {key: 'density', label: '연면적 밀도', unit: '㎡/㎢'},
-  {key: 'residentialShare', label: '주거용 연면적 비율', unit: '%'},
+  {key: 'collectiveShare', label: '공동주택', unit: '%'},
+  {key: 'vacancy', label: '빈집', unit: '개소/백 동'},
+  {key: 'density', label: '건축 밀도', unit: '㎡/㎢'},
+  {key: 'residentialShare', label: '주거 비중', unit: '%'},
 ];
 
 function metrics(row) {
@@ -49,5 +49,10 @@ export function buildDongProfiles({buildings, permits, housing, floors, vacant})
 }
 
 export function radarValues(profile, maxima) {
-  return profileAxes.map(({key}, i) => profile[key] == null ? null : maxima[i] ? profile[key] / maxima[i] : 0);
+  return profileAxes.map(({key}, i) => {
+    if (profile[key] == null) return null;
+    const fraction = maxima[i] > 0 ? profile[key] / maxima[i] : 0;
+    // Compress the skewed development axis without changing raw values or rank.
+    return key === 'development' ? Math.cbrt(fraction) : fraction;
+  });
 }

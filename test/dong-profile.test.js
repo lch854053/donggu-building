@@ -83,6 +83,16 @@ test('the rolling permit period uses the Korean collection date, includes bounda
   assert.deepEqual(aggregatePermitAreas({updatedAt: '2024-02-29T00:00:00Z', events}, ['가동']).period, ['2019-03-01', '2024-02-29']);
 });
 
+test('the radar expands the low development scores without changing rank or other axes', () => {
+  const maxima = [80, 1000, 100, 10, 1000, 100];
+  const raw = {oldRatio: 40, development: 8, collectiveShare: 25, vacancy: 1, density: 400, residentialShare: 60};
+  assert.deepEqual(radarValues(raw, maxima), [0.5, 0.2, 0.25, 0.1, 0.4, 0.6]);
+  assert.equal(raw.development, 8);
+  const scores = [null, 0, 8, 64, 125, 1000].map(development => radarValues({...raw, development}, maxima)[1]);
+  assert.deepEqual(scores, [null, 0, 0.2, 0.4, 0.5, 1]);
+  assert.equal(radarValues({...raw, development: 0}, [80, 0, 100, 10, 1000, 100])[1], 0);
+});
+
 test('title area counts every original building once, checks use, and leaves ambiguous parcels unassigned', () => {
   const title = (id, bun, mainPurpsCd, totArea, rest = {}) => ({mgmBldrgstPk: id, regstrKindCd: '3',
     bjdongCd: '10100', platGbCd: '0', bun, ji: '0000', mainPurpsCd, totArea, ...rest});
