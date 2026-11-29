@@ -1,4 +1,4 @@
-import { dashboardTypes, dashboardView, unpackDashboard } from './dashboard-data.js';
+import { dashboardChartTypes, dashboardTypes, dashboardView, unpackDashboard } from './dashboard-data.js?v=2';
 
 const root = document.querySelector('#tab-dashboard');
 const get = name => root.querySelector(`#city-${name}`);
@@ -35,17 +35,16 @@ async function json(path) {
 }
 
 function metrics() {
-  get('metrics').replaceChildren(...dashboardTypes.map(({key, label, color}) => {
-    const card = el('div'), value = el('dd');
-    card.style.setProperty('--tone', color);
-    const missingHistory = key === 'vacant' || key === 'housing';
-    const noRecentDemol = key === 'demol' && data && data.sources.demol.latest < view.from;
-    const total = data && !missingHistory && !noRecentDemol ? format(view.counts[key]) : '—';
-    const message = missingHistory ? '변동 이력 미제공' : noRecentDemol ? '최근 기록 미제공' : data ? '공개 기록' : '조회 대기';
-    value.append(el('strong', total), el('small', message));
-    card.append(el('dt', label), value);
-    return card;
-  }));
+  for (const group of ['arch','housing']) {
+    get(`${group}-metrics`).replaceChildren(...dashboardTypes.filter(type => type.group === group).map(({key, short, color}) => {
+      const card = el('div'), value = el('dd');
+      card.style.setProperty('--tone', color);
+      value.append(el('strong', view ? format(view.counts[key]) : '—'));
+      if (view) value.append(el('small', '건'));
+      card.append(el('dt', short), value);
+      return card;
+    }));
+  }
 }
 
 function empty(title, description) {
@@ -58,8 +57,8 @@ function empty(title, description) {
 function rank() {
   if (!view.districts.length) {
     const state = empty('이 기간에 확인된 기록이 없습니다.', '기간을 넓히면 이전 공개 기록을 볼 수 있습니다.');
-    if (+period.value < 90) state.append(button('최근 90일 보기', 'city-action city-compact-action', () => {
-      period.value = '90';
+    if (+period.value < 12) state.append(button(+period.value === 3 ? '최근 6개월 보기' : '최근 1년 보기', 'city-action city-compact-action', () => {
+      period.value = period.value === '3' ? '6' : '12';
       period.focus({preventScroll:true});
       render();
     }));
@@ -95,39 +94,68 @@ function rank() {
 }
 
 function chart() {
-  const keys = ['permit','approval'];
+  const keys = dashboardChartTypes;
+  if (!view.months.length) {
+    get('chart-period').textContent = '';
+    get('chart').replaceChildren(empty('월별 공개 기록이 없습니다.'));
+    return;
+  }
   const plot = el('div', '', 'city-plot'), axis = el('div', '', 'city-axis');
-  const bars = el('div', '', 'city-bars'), labels = el('div', '', 'city-months');
+  const bars = el('div', '', 'city-bars'), tip = el('div', '', 'city-chart-tip');
+  tip.hidden = true;
+  tip.setAttribute('aria-hidden', 'true'); // Each chart button already announces the same values.
   const max = Math.max(...view.months.flatMap(row => keys.map(key => row[key])));
   const step = Math.max(1, Math.ceil(max / 4));
-  plot.setAttribute('aria-hidden', 'true');
+  axis.setAttribute('aria-hidden', 'true');
   for (let i = 4; i >= 0; i--) axis.append(el('span', format(i * step)));
-  const details = el('details', '', 'city-chart-values'), table = el('table');
-  const caption = el('caption', `${region()} 월별 공개 기록 (건)`);
-  const head = table.createTHead().insertRow(), body = table.createTBody();
-  for (const name of ['연월', ...keys.map(key => names[key].label)]) head.append(el('th', name));
+  let active;
+  function hide(group) {
+    if (!active || active !== group) return;
+    tip.hidden = true;
+    active.removeAttribute('data-highlight');
+    active = null;
+  }
   for (const item of view.months) {
-    const group = el('div');
-    const row = body.insertRow();
-    row.append(el('th', item.month));
+    const group = button('', 'city-chart-month', () => { if (active !== group) show(); });
+    const month = `${item.month.slice(0,4)}년 ${+item.month.slice(5)}월`;
+    const values = keys.map(key => `${names[key].label} ${format(item[key])}건`);
+    group.setAttribute('aria-label', `${month}: ${values.join(', ')}`);
+    const columns = el('span', '', 'city-chart-columns');
+    columns.setAttribute('aria-hidden', 'true');
     for (const key of keys) {
       const bar = el('i');
-      bar.title = `${item.month} ${names[key].label} ${format(item[key])}건`;
       bar.style.setProperty('--tone', names[key].color);
       bar.style.setProperty('--bar', `${100 * item[key] / (4 * step)}%`);
-      group.append(bar);
-      row.append(el('td', format(item[key])));
+      columns.append(bar);
     }
+    group.append(columns, el('span', `${+item.month.slice(5)}월`, 'city-chart-label'));
+    function show() {
+      if (active !== group) hide(active);
+      active = group;
+      group.setAttribute('data-highlight','');
+      const valueList = el('ul');
+      values.forEach((text, i) => {
+        const line = el('li');
+        line.append(dot(keys[i]), text);
+        valueList.append(line);
+      });
+      tip.replaceChildren(el('strong',month), valueList);
+      tip.hidden = false;
+      const box = plot.getBoundingClientRect(), bar = group.getBoundingClientRect();
+      tip.style.left = `${Math.max(0, Math.min(box.width - tip.offsetWidth, bar.left + (bar.width - tip.offsetWidth) / 2 - box.left))}px`;
+    }
+    group.onpointerenter = event => { if (event.pointerType !== 'touch') show(); };
+    group.onpointerleave = () => { if (!group.matches(':focus-visible')) hide(group); };
+    group.onfocus = show;
+    group.onblur = () => hide(group);
+    group.onkeydown = event => { if (event.key === 'Escape') hide(group); };
     bars.append(group);
-    labels.append(el('span', `${+item.month.slice(5)}월`));
   }
-  plot.append(axis, bars, labels);
+  plot.append(axis, bars, tip);
   const key = el('ul', '', 'city-legend');
   legend(key, keys);
-  table.prepend(caption);
-  details.append(el('summary','월별 수치 보기'), table);
-  get('chart-period').textContent = `${view.months[0].month} ~ ${view.months.at(-1).month} · 선택 기간과 별개`;
-  get('chart').replaceChildren(plot, key, details);
+  get('chart-period').textContent = `${view.months[0].month} ~ ${view.months.at(-1).month} · 공개 기록 기준`;
+  get('chart').replaceChildren(plot, key);
 }
 
 function recent() {
@@ -146,8 +174,9 @@ function recent() {
       get('map-title').scrollIntoView({block:'nearest'});
     }) : el('div', '', 'city-activity-row');
     const label = el('span');
-    label.append(el('strong', `${record.district || '행정동 미분류'} ${record.detail && record.type === 'demol' ? record.detail : names[record.type].label}`, 'city-activity-label'),
+    label.append(el('strong', `${record.district || '행정동 미분류'} ${names[record.type].label}`, 'city-activity-label'),
       el('small', record.address.replace(/^.*?동구\s+/, '') || '주소 미확인', 'city-activity-address'));
+    if (names[record.type].group === 'housing' && record.detail) label.append(el('small', record.detail, 'city-activity-address'));
     const date = el('time', record.day.slice(5).replace('-', '.'));
     date.dateTime = record.day;
     date.title = record.day;
@@ -176,8 +205,8 @@ function paintMap() {
     const popup = el('div');
     for (const item of group) {
       const info = el('div', '', 'city-popup-row');
-      info.append(el('strong', `${item.day} · ${item.type === 'demol' ? item.detail : names[item.type].label}`),
-        el('div', [item.district, item.address, item.type === 'demol' ? '' : item.detail].filter(Boolean).join(' · ')));
+      info.append(el('strong', `${item.day} · ${names[item.type].label}`),
+        el('div', [item.district, item.address, item.detail].filter(Boolean).join(' · ')));
       popup.append(info);
     }
     const size = group.length > 1 ? 24 : 14;
@@ -205,7 +234,7 @@ function setupMap(geometry) {
   L.tileLayer('/api/vworld-tile?layer=Base&z={z}&y={y}&x={x}', {attribution:'VWorld', maxZoom:19}).addTo(map);
   outlines = L.geoJSON(geometry, {interactive:false}).addTo(map);
   markers = L.featureGroup().addTo(map);
-  legend(get('map-legend'), ['permit','start','approval','demol']);
+  legend(get('map-legend'), dashboardTypes.map(({key}) => key));
   const grouped = el('li');
   grouped.textContent = '숫자: 같은 위치의 기록 수';
   get('map-legend').append(grouped);
@@ -219,11 +248,9 @@ function setupMap(geometry) {
   if (view) recent();
 }
 
-function openSection(tab, sub) {
+function openSection(tab) {
   window.switchTab(tab);
-  if (sub) window.switchBuildingSubtab(sub);
-  const target = sub && document.querySelector(`.building-nav [data-sub="${sub}"]`);
-  (target || document.querySelector(`#tab-btn-${tab}`)).focus();
+  document.querySelector(`#tab-btn-${tab}`).focus();
   window.scrollTo(0,0);
 }
 
@@ -231,15 +258,13 @@ function sources() {
   const items = [
     ['건축HUB 건축인허가 기본개요', '건축허가·사용승인', data.sources.arch, 'permits'],
     ['건축HUB 건축사업 진행현황', '실착공일이 있는 진행현황 수록 사업만 집계', data.sources.projects, 'permits'],
-    ['건축HUB 철거·멸실 관리대장', '철거 종료일·멸실일 집계 (같은 대장의 서로 다른 단계 포함)', data.sources.demol, 'building', 'demol'],
-    ['동구 빈집 공개 목록', '현황 조회 가능 · 날짜별 변동 이력 미제공', null, 'building', 'vacant'],
-    ['공동주택 현황 (한국부동산원·K-APT 등)', '현황 조회 가능 · 날짜별 변동 이력 미제공', null, 'building', 'housing'],
+    ['건축HUB 주택인허가 기본개요', '승인일·착공일·사용검사일 기준 · 날짜가 없는 참고 행위 제외', data.sources.housing, 'permits'],
     ['지도 · 행정동 경계', 'VWorld 배경지도 · 공개 행정동 경계 · 확인된 지번 위치만 표시'],
   ];
   const list = el('ul', '', 'city-source-list');
-  for (const [label, description, item, tab, sub] of items) {
+  for (const [label, description, item, tab] of items) {
     const li = el('li');
-    li.append(tab ? button(label,'city-source-link', () => openSection(tab, sub)) : el('b', label),
+    li.append(tab ? button(label,'city-source-link', () => openSection(tab)) : el('b', label),
       el('small', description),
       ...(item ? [el('small', `수집 ${item.collected} · 최근 기록 ${item.latest || '미확인'}`)] : []));
     list.append(li);
@@ -248,7 +273,7 @@ function sources() {
 }
 
 function render() {
-  view = dashboardView(data, {district:district.value, days:+period.value});
+  view = dashboardView(data, {district:district.value, months:+period.value});
   get('status').textContent = `${region()} · ${view.from} ~ ${view.through} · 자료 수집일 기준`;
   metrics();
   rank();
@@ -261,7 +286,7 @@ async function load() {
   retry.hidden = true;
   get('status').textContent = '공개 자료를 불러오고 있습니다.';
   try {
-    data = unpackDashboard(await json('/data/city-dashboard.json'));
+    data = unpackDashboard(await json('/data/city-dashboard.json?v=2'));
     district.append(...data.districts.map(name => new Option(name, name)));
     district.disabled = period.disabled = false;
     sources();
