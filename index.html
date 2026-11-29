@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <div class="wrap">
@@ -498,6 +498,13 @@
         <section class="permit-section"><h3 id="pt-dong-heading">행정동별 건축허가 현황</h3>
         <ul id="pt-chart" class="permit-chart"></ul>
         </section>
+        <section class="permit-section permit-map-section" aria-labelledby="pt-map-title">
+          <h3 id="pt-map-title">인허가 위치 분포</h3>
+          <div id="pt-map" class="permit-map" role="region" aria-labelledby="pt-map-title" aria-describedby="pt-map-note"></div>
+          <div id="pt-map-filters" class="permit-map-filters" role="group" aria-label="지도에 표시할 인허가 단계"></div>
+          <p id="pt-map-status" role="status">지도 위치 자료를 준비하고 있습니다.</p>
+          <p id="pt-map-note">원 크기는 같은 지번의 기록 수를 나타냅니다. 위치는 현재 건물·공동주택 또는 지적도 필지의 대표점이며, 당시 공사 지점을 뜻하지 않습니다.</p>
+        </section>
         <section class="permit-section">
         <div class="permit-controls permit-detail-head"><h3>전체 인허가 이력</h3><button class="btn" id="pt-export" type="button">엑셀 다운로드</button></div>
         <div class="permit-table" tabindex="0" role="region" aria-label="상세 이력 표">
@@ -691,7 +698,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=12"></script>
+<script type="module" src="permit-trends-ui.js?v=13"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)

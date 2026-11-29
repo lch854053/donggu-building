@@ -1,4 +1,5 @@
 import { parcelAddress } from '../permit-trends.js';
+import { permitMapParcel } from '../permit-map-data.js';
 export { parcelAddress };
 
 function ringLocation([x, y], ring) {
@@ -13,7 +14,7 @@ function ringLocation([x, y], ring) {
 }
 
 export function locatePermitDong(point, features) {
-  if (!point.every(Number.isFinite)) return null;
+  if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)) return null;
   const matches = new Set();
   for (const { geometry, properties } of features) {
     const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
@@ -30,7 +31,7 @@ export function createPermitGeocoder(key, features, fetcher = fetch, limit = 200
   const cache = new Map();
   let consecutiveErrors = 0;
   return async address => {
-    const parcel = parcelAddress(address);
+    const parcel = permitMapParcel(address);
     if (!parcel || !key) return null;
     if (cache.has(parcel)) return cache.get(parcel);
     if (cache.size >= limit || consecutiveErrors >= 4) return null;
@@ -43,7 +44,7 @@ export function createPermitGeocoder(key, features, fetcher = fetch, limit = 200
       if (!response.ok) throw new Error('주소 검색 오류');
       const { documents } = await response.json();
       const matches = documents.filter(({ address: a, address_name: name }) =>
-        a && /^(광주|전남광주)/.test(name) && a.region_2depth_name === '동구' && parcelAddress(name) === parcel);
+        a && /^(광주|전남광주)/.test(name) && a.region_2depth_name === '동구' && permitMapParcel(name) === parcel);
       if (matches.length === 1) dong = locatePermitDong([Number(matches[0].x), Number(matches[0].y)], features);
       consecutiveErrors = 0;
     } catch {

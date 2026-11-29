@@ -30,6 +30,7 @@ jobs:
           BLD_SERVICE_KEY: ${{ secrets.BLD_SERVICE_KEY }}
           ODCLOUD_SERVICE_KEY: ${{ secrets.ODCLOUD_SERVICE_KEY }}
           KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+          VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
       - name: Publish complete sources only
         run: |
           git config user.name 'github-actions[bot]'

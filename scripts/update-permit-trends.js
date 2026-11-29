@@ -3,15 +3,15 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { sources, collectPermitDong, permitEvents } from '../permit-trends.js';
 import { unwrapGov } from '../api/_lib/govapi.js';
 import { archivePermitPublication } from './permit-snapshot.js';
-import { createPermitGeocoder } from './permit-spatial.js';
+import { backfillPermitDongs, loadPermitDongOptions, permitBoundaryDate, permitDataFile, permitDongSources, readPermitJson } from './permit-dong-backfill.js';
 import { linkHousingActions } from '../permit-housing-actions.js';
 import { fetchOdcloudBuildingPermits } from '../api/_lib/archpms-odcloud.js';
 import { enrichBuildingPermits } from './permit-arch-enrichment.js';
 
 const mapping = JSON.parse(await readFile(new URL('../haengjeong.json', import.meta.url), 'utf8'));
 const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())].sort();
-const boundaries = JSON.parse(await readFile(new URL('../data/permit-admin-boundaries.geojson', import.meta.url), 'utf8'));
 if (!dongs.length || dongs.some(code => !/^\d{5}$/.test(code))) throw new Error('법정동 매핑 오류');
+const spatialOptions = { key: process.env.VWORLD_KEY, kakaoKey: process.env.KAKAO_REST_API_KEY, limit: 200 };
 
 async function loadPage(source, bjd, pageNo, op = sources[source].op) {
   const key = (source === 'housing' ? process.env.HSPMS_SERVICE_KEY : process.env.ARCH_SERVICE_KEY)
@@ -64,21 +64,22 @@ for (const source of Object.keys(sources)) {
       }
     }
     const updatedAt = new Date().toISOString();
-    const cutoff = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(updatedAt));
     let spatialMatches = 0;
-    const geocode = createPermitGeocoder(process.env.KAKAO_REST_API_KEY, boundaries.features);
-    if (source !== 'demol') for (const event of events) {
-      if (event.dong !== '미분류' || event.day > cutoff) continue;
-      const dong = await geocode(event.address);
-      if (dong) {
-        event.dong = dong;
-        event.dongMatch = 'boundary';
-        spatialMatches++;
+    const file = permitDataFile(source);
+    if (permitDongSources.includes(source)) {
+      try {
+        const previous = await readPermitJson(file).catch(() => null);
+        const options = await loadPermitDongOptions(spatialOptions);
+        const counts = await backfillPermitDongs(events, { ...options, previous: previous?.events || [] });
+        spatialMatches = counts.footprint + counts.cadastre + counts.geocode;
+        console.log(`${source}: 도형 ${counts.footprint}건, 지적도 ${counts.cadastre}건, 주소 검색 ${counts.geocode}건, 미분류 ${counts.remaining}건`);
+      } catch {
+        console.warn(`${source}: 행정동 좌표 보완 실패로 기존 공개 자료를 유지합니다.`);
+        throw new Error('행정동 좌표 보완을 완료하지 못했습니다.');
       }
     }
-    const file = new URL(`../permit-trends-${source}.json`, import.meta.url);
     const temp = new URL(`${file.href}.tmp`);
-    const publication = JSON.stringify({ version: 1, updatedAt, ...(spatialMatches && { boundaryDate: '2026-07-01' }),
+    const publication = JSON.stringify({ version: 1, updatedAt, ...(spatialMatches && { boundaryDate: permitBoundaryDate }),
       ...(source === 'housing' && { unlinkedActions }), events }) + '\n';
     await writeFile(temp, publication);
     await archivePermitPublication(new URL('../data/permit-snapshots/', import.meta.url), source, publication);

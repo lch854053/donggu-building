@@ -49,6 +49,18 @@
   .permit-summary .st-card{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 8px}
   .permit-summary .st-latest{overflow-wrap:anywhere}
   .permit-section{border-top:1px solid var(--line);padding-block:18px;margin-top:8px}
+  .permit-map{height:clamp(320px,58vw,510px);margin-top:10px;border:1px solid var(--line);border-radius:12px;background:#e9ede4;isolation:isolate}
+  .permit-map .leaflet-tile-pane{filter:saturate(.65) contrast(.93) brightness(1.05)}
+  .permit-map .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
+  .permit-map-marker span{display:block;width:100%;height:100%;border-radius:50%;border:2px solid #fff;opacity:.88;box-shadow:0 1px 3px #20322948}
+  .permit-map-marker:focus-visible span{opacity:1}
+  .permit-map .leaflet-popup-content ul{padding-inline-start:1.2em;margin-top:3px}
+  .permit-map-filters{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .permit-map-filters button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:3px 9px;border:1px solid transparent;border-radius:6px;background:var(--card);color:var(--ink-soft);font:inherit;font-size:13px;cursor:pointer}
+  .permit-map-filters button[aria-pressed="true"]{border-color:var(--line-2);background:var(--paper-2);color:var(--ink);font-weight:600}
+  .permit-map-filters button span{width:10px;height:10px;border-radius:50%}
+  .permit-map-section p{margin:5px 0 0;font-size:13px}
+  .permit-map-section #pt-map-status{font-weight:600;text-align:center}
   .permit-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
   .permit-chart{max-width:none}
   #pt-kinds li{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;margin-block:9px}
