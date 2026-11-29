@@ -1,5 +1,6 @@
 import { sources, filterPermitPublication, groupPermitParcels, parcelAddress, housingPublication, permitTrendMonths } from './permit-trends.js?v=11';
 import { housingReferenceText } from './permit-housing-actions.js?v=1';
+import { createPermitMap } from './permit-map-ui.js';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
@@ -13,6 +14,7 @@ let rows = [], groups = [], page = 1, report;
 let sourceKey = 'arch', request, publication;
 let parcelReferences = new Map();
 const sourceTabs = document.querySelectorAll('#tab-permits [data-permit-source]');
+const updateMap = createPermitMap({ canvas: el('map'), status: el('map-status'), filters: el('map-filters') });
 
 function setFormDisabled(disabled) {
   for (const control of form.elements) control.disabled = disabled;
@@ -272,6 +274,7 @@ function render() {
   page = 1;
   renderPage();
   el('results').hidden = false;
+  updateMap(sourceKey, rows, source.stages);
 }
 
 async function load() {
