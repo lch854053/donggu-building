@@ -1,4 +1,4 @@
-import {buildDongProfiles, profileAxes, radarValues} from './dong-profile.js?v=2';
+import {buildDongProfiles, profileAxes, radarValues} from './dong-profile.js?v=3';
 import {loadVacantList} from './vacant-source.js';
 
 const localNumber = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 1});
@@ -33,9 +33,7 @@ function radar(profiles, maxima) {
   profileAxes.forEach(({label}, i) => {
     const [x, y] = position(i, 1);
     const [tx, ty] = position(i, 1.31);
-    const words = label === '주거용 연면적 비율' ? ['주거용', '연면적 비율'] : [label];
-    const text = svgNode('text', {x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'middle'});
-    words.forEach((word, j) => text.append(svgNode('tspan', {x: tx, dy: words.length === 1 ? 0 : j ? 17 : -8}, word)));
+    const text = svgNode('text', {x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'middle'}, label);
     svg.append(svgNode('line', {class: 'dp-grid-line', x1: cx, y1: cy, x2: x, y2: y}), text);
   });
   for (const [profile, css] of [...profiles].reverse()) {
@@ -59,7 +57,7 @@ function renderSummary(container, profile) {
     ['전체 건축물', `${number(profile.buildings)}동`, '수록된 건물 도형 기준'],
     ['30년 이상 노후건축물', percent(profile.oldRatio), `연도 확인 ${number(profile.ageKnown)}동 중 ${number(profile.old)}동`],
     ['빈집', `${number(profile.vacant)}개소`, '동구 공개 목록 기준'],
-    ['공동주택 비율', percent(profile.collectiveShare), `전체 ${number(profile.totalHomes)}호 중 ${number(profile.collectiveHomes)}호`],
+    ['공동주택', percent(profile.collectiveShare), `전체 ${number(profile.totalHomes)}호 중 ${number(profile.collectiveHomes)}호`],
   ];
   container.replaceChildren(...cards.map(([label, value, detail]) => {
     const card = node('div');
@@ -124,10 +122,11 @@ export function mountDongProfile(panel) {
       find('.dp-method ul').replaceChildren(...[
         `전체 건축물·노후도: ${buildings.source}(${buildings.sourceDate}). 건물 도형 대표점을 ${buildings.boundaryDate} 기준 행정동 경계에 대입했습니다. 미분류 ${number(buildings.unclassified)}동은 제외했습니다. 노후도는 수록 기준연도(${buildings.referenceYear}년)에서 건축연도를 빼 30년 이상인 건물의 비율이며, 연도 미확인은 분모에서 뺐습니다.`,
         `개발활동: 최근 5년(${permits.period.join(' ~ ')}) 건축허가 기록의 연면적 합계 ÷ 행정동 면적(㎢). 착공·사용승인·별도 주택 인허가 기록은 포함하지 않습니다. 각 기록의 전체 연면적을 합산하므로 새로 늘어난 면적과는 다릅니다. 행정동 미분류 ${number(permits.unclassified.count)}건과 분류된 기록 중 연면적 미확인 ${number(district.permitMissing)}건은 합계에서 제외했습니다.`,
-        `빈집: 동구 빈집 현황${listDates}${vacantUnknown ? `, 행정동 미분류 ${number(vacantUnknown)}개소 제외` : ''}. 차트의 빈집 비율은 공개 목록의 빈집 개소를 수록 주거용 건물 100동당으로 환산한 참고값이며, 통계 탭의 총조사 미거주 주택 비율과 다릅니다.`,
-        `공동주택 비율: ${housing.year}년 KOSIS 주택총조사(${housing.tableId})의 (아파트 + 연립주택 + 다세대주택) ÷ 전체 주택 수 × 100. 가구나 세대가 아닌 주택 호수 기준입니다.`,
-        `연면적 밀도·주거용 연면적 비율: 건축HUB 일반건축물대장·표제부(${floors.sourceDate} 조회)의 연면적 합계를 사용합니다. 밀도는 전체 연면적 ÷ 행정동 면적(㎢)이고, 주거용 비율은 주용도가 단독·공동주택인 건물의 연면적 ÷ 전체 연면적 × 100입니다. 복합용도 건물의 층별 면적은 나누지 않았습니다. 행정동 미분류 ${number(floors.unclassified.count)}건과 분류된 표제부 중 연면적 미확인 ${number(Object.values(floors.rows).reduce((n, r) => n + r.missingArea, 0))}건은 제외했습니다.`,
+        `빈집: 동구 빈집 현황${listDates}${vacantUnknown ? `, 행정동 미분류 ${number(vacantUnknown)}개소 제외` : ''}. 비교표는 공개 목록의 빈집 개소를 수록 주거용 건물 100동당으로 환산한 참고값이며, 통계 탭의 총조사 미거주 주택 비율과 다릅니다.`,
+        `공동주택: ${housing.year}년 KOSIS 주택총조사(${housing.tableId})의 (아파트 + 연립주택 + 다세대주택) ÷ 전체 주택 수 × 100. 가구나 세대가 아닌 주택 호수 기준입니다.`,
+        `건축 밀도·주거 비중: 건축HUB 일반건축물대장·표제부(${floors.sourceDate} 조회)의 연면적 합계를 사용합니다. 건축 밀도는 전체 연면적 ÷ 행정동 면적(㎢)이고, 주거 비중은 주용도가 단독·공동주택인 건물의 연면적 ÷ 전체 연면적 × 100입니다. 복합용도 건물의 층별 면적은 나누지 않았습니다. 행정동 미분류 ${number(floors.unclassified.count)}건과 분류된 표제부 중 연면적 미확인 ${number(Object.values(floors.rows).reduce((n, r) => n + r.missingArea, 0))}건은 제외했습니다.`,
         '동구 기준값은 13개 행정동의 분자와 분모를 각각 합산한 뒤 계산합니다.',
+        '차트 환산식: 지표별 (실제값 ÷ 13개 행정동 최댓값) × 100. 개발활동은 낮은 값이 중심에 몰리지 않도록 (실제값 ÷ 최댓값)의 세제곱근에 100을 곱합니다.',
       ].map(text => node('li', text)));
       primary.addEventListener('change', render);
       compare.addEventListener('change', render);
