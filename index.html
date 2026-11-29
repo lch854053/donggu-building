@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=24">
+<link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
 <div class="wrap">
@@ -37,14 +37,43 @@
 
   <!-- ===== 건축물 조회 ===== -->
   <div id="tab-building">
-    <div class="b-subtabs">
-      <button class="b-subtab active" data-sub="bulk" onclick="switchBuildingSubtab('bulk')">일괄조회</button>
-      <button class="b-subtab" data-sub="cond" onclick="switchBuildingSubtab('cond')">조건조회</button>
-      <button class="b-subtab" data-sub="detail" onclick="switchBuildingSubtab('detail')">단건 상세조회</button>
-      <button class="b-subtab" data-sub="housing" onclick="switchBuildingSubtab('housing')">공동주택 관리</button>
-      <button class="b-subtab" data-sub="demol" onclick="switchBuildingSubtab('demol')">철거멸실대장</button>
-      <button class="b-subtab" data-sub="vacant" onclick="switchBuildingSubtab('vacant')">빈집현황</button>
-    </div>
+    <nav class="building-nav" aria-labelledby="building-nav-title">
+      <h2 id="building-nav-title">건축물 조회</h2>
+      <div class="building-nav-group" role="group" aria-labelledby="building-register-nav">
+        <h3 id="building-register-nav">건축물대장</h3>
+        <div class="building-nav-grid">
+          <button class="building-nav-button" type="button" data-sub="bulk" aria-controls="building-sub-bulk" aria-pressed="true" onclick="switchBuildingSubtab('bulk')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2"/></svg>
+            <span>일괄조회</span>
+          </button>
+          <button class="building-nav-button" type="button" data-sub="cond" aria-controls="building-sub-cond" aria-pressed="false" onclick="switchBuildingSubtab('cond')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v2a1 1 0 0 1-.3.7L14 13v6.8a.8.8 0 0 1-1.2.7l-2.4-1.3a.8.8 0 0 1-.4-.7V13L4.3 7.7A1 1 0 0 1 4 7V5a1 1 0 0 1 1-1Z"/></svg>
+            <span>조건조회</span>
+          </button>
+          <button class="building-nav-button" type="button" data-sub="detail" aria-controls="building-sub-detail" aria-pressed="false" onclick="switchBuildingSubtab('detail')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m15.5 15.5 5 5"/></svg>
+            <span>상세조회</span>
+          </button>
+        </div>
+      </div>
+      <div class="building-nav-group" role="group" aria-labelledby="building-special-nav">
+        <h3 id="building-special-nav">특화 데이터</h3>
+        <div class="building-nav-grid">
+          <button class="building-nav-button" type="button" data-sub="housing" aria-controls="building-sub-housing" aria-pressed="false" onclick="switchBuildingSubtab('housing')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15M14 9h4a2 2 0 0 1 2 2v10M9 21v-3"/></svg>
+            <span>공동주택</span>
+          </button>
+          <button class="building-nav-button" type="button" data-sub="demol" aria-controls="building-sub-demol" aria-pressed="false" onclick="switchBuildingSubtab('demol')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v5h5M3.5 9a9 9 0 1 1-.1 5M12 7.5V12l3 2.5"/></svg>
+            <span>철거·멸실</span>
+          </button>
+          <button class="building-nav-button" type="button" data-sub="vacant" aria-controls="building-sub-vacant" aria-pressed="false" onclick="switchBuildingSubtab('vacant')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 10 10-7 10 7M4.5 9v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V9M9 21v-6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6"/></svg>
+            <span>빈집</span>
+          </button>
+        </div>
+      </div>
+    </nav>
 
     <div id="building-sub-bulk" class="b-subpanel">
   <!-- ===== TAB 1: 일괄조회 ===== -->
@@ -2240,7 +2269,7 @@ function switchBuildingSubtab(key){
   B_SUBTAB = key;
   for(const k of valid){
     document.getElementById("building-sub-"+k).style.display = (k===key)?"block":"none";
-    document.querySelector(`.b-subtab[data-sub="${k}"]`)?.classList.toggle("active", k===key);
+    document.querySelector(`.building-nav-button[data-sub="${k}"]`)?.setAttribute("aria-pressed", String(k===key));
   }
   if(key==="cond" || key==="demol") loadHaengjeong();
   if(key==="demol") initDemolFilters();
