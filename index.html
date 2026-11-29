@@ -2001,15 +2001,15 @@ async function loadHistory(panel){
     + renderMtnChkSection(mchk.value || { error:"정기점검 이력을 조회하지 못했습니다." });
 }
 
-async function loadParcelHousingHistory(p){
-  const { loadHousingPermitHistory } = await import("./permit-housing-actions.js?v=1");
+async function loadParcelHousingHistory(p, completed){
+  const { loadHousingPermitHistory } = await import("./permit-housing-actions.js?v=2");
   const end = new Intl.DateTimeFormat("sv-SE", { timeZone:"Asia/Seoul" }).format(new Date());
   return loadHousingPermitHistory(p, async (op, query, pageNo)=>{
-    const r = await api("hspms", { op, sigunguCd:query.sigunguCd, bjdongCd:query.bjdongCd,
-      platGbCd:query.platGbCd, bun:query.bun, ji:query.ji, numOfRows:100, pageNo });
+    const r = await apiRetry("hspms", { op, sigunguCd:query.sigunguCd, bjdongCd:query.bjdongCd,
+      platGbCd:query.platGbCd, bun:query.bun, ji:query.ji, numOfRows:100, pageNo }, { retries:2 });
     if(!r.ok || r.data?.error) throw new Error("주택 인허가 자료 요청 실패");
     return r.data;
-  }, end);
+  }, end, completed);
 }
 
 function historyError(text){ return `<div class="d-panel-hint err">${esc(text)}</div>`; }
@@ -3226,12 +3226,26 @@ async function loadComplexPermitSections(pnu, history){
     permits.innerHTML = '<div class="d-sec-title">주택 인허가</div><div class="d-panel-hint">필지번호를 확인할 수 없어 주택 인허가를 조회할 수 없습니다.</div>';
     return;
   }
-  await Promise.all([
-    module.loadApartmentRegisterHistory(parcel, async (op, query, pageNo)=>{
-      const { ok, data } = await api("building", { op, ...query, pageNo, numOfRows:100 });
-      if(!ok || data?.error) throw new Error("건축물대장 조회 실패");
-      return { items:data?.titles, totalCount:data?.totalCount };
-    }).then(result=>{
+  const completed = new Map();
+  function retry(panel, label, load){
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = label;
+    button.addEventListener("click", ()=>{
+      button.disabled = true;
+      button.textContent = "다시 조회 중…";
+      load();
+    }, { once:true });
+    panel.append(button);
+  }
+  async function loadRegister(){
+    try {
+      const result = await module.loadApartmentRegisterHistory(parcel, async (op, query, pageNo)=>{
+        const { ok, data } = await apiRetry("building", { op, ...query, pageNo, numOfRows:100 }, { retries:2 });
+        if(!ok || data?.error) throw new Error("건축물대장 조회 실패");
+        return { items:data?.titles, totalCount:data?.totalCount };
+      });
       if(!register.isConnected) return;
       const { title, rows } = result;
       register.innerHTML = rows.length
@@ -3242,15 +3256,21 @@ async function loadComplexPermitSections(pnu, history){
           {h:"사용승인일", f:r=>histDate(r.approval)},
         ], rows)
         : '<div class="d-empty">건축물대장에서 확인된 날짜가 없습니다.</div>';
-    }).catch(()=>{
-      if(register.isConnected) register.innerHTML = historyError("건축물대장 날짜를 조회하지 못했습니다.");
-    }),
-    loadParcelHousingHistory(parcel).then(data=>{
-      if(permits.isConnected) permits.innerHTML = renderHousingHistory(data);
-    }).catch(()=>{
-      if(permits.isConnected) permits.innerHTML = renderHousingHistory(null);
-    }),
-  ]);
+    } catch {
+      if(!register.isConnected) return;
+      register.innerHTML = historyError("건축물대장 날짜를 조회하지 못했습니다.");
+      retry(register, "건축물대장 다시 조회", loadRegister);
+    }
+  }
+  async function loadPermits(){
+    const data = await loadParcelHousingHistory(parcel, completed).catch(()=>null);
+    if(!permits.isConnected) return;
+    permits.innerHTML = renderHousingHistory(data);
+    if(!data || data.basisUnavailable || data.actionsUnavailable){
+      retry(permits, "주택 인허가 다시 조회", loadPermits);
+    }
+  }
+  await Promise.all([loadRegister(), loadPermits()]);
 }
 
 function housingDetailHTML(b, d, h, complex){
@@ -3307,12 +3327,6 @@ function housingDetailHTML(b, d, h, complex){
         ${mgm?.useFuel ? `<div class="k">사용연료</div><div class="v">${plain(mgm.useFuel)}</div>` : ""}
       </div>
 
-      <div class="h-permit-history">
-        <div class="d-sec-title">건축물대장 기준</div>
-        <div data-complex-register aria-live="polite"><div class="d-panel-hint">건축물대장 불러오는 중…</div></div>
-        <div data-complex-permits><div class="d-sec-title">주택 인허가</div><div class="d-panel-hint" role="status">주택 인허가 이력 불러오는 중…</div></div>
-      </div>
-
       <div class="d-sec-title">관리사무소</div>
       <div class="d-kv">
         <div class="k">전화</div><div class="v">${plain(b?.kaptTel)}</div>
@@ -3345,6 +3359,12 @@ function housingDetailHTML(b, d, h, complex){
         {h:"복리시설", width:"60%", f:r=>plain(r.welfareFacility)},
       ], [d || {}])}
       ` : '<div class="d-sec-title">상세</div><div class="d-empty">상세정보(주차·건물구조·관리방식 등)가 없습니다.</div>'}
+
+      <div class="h-permit-history">
+        <div class="d-sec-title">최초 인허가</div>
+        <div data-complex-register aria-live="polite"><div class="d-panel-hint">건축물대장 불러오는 중…</div></div>
+        <div data-complex-permits><div class="d-sec-title">주택 인허가</div><div class="d-panel-hint" role="status">주택 인허가 이력 불러오는 중…</div></div>
+      </div>
     </div>
   </div>`;
 }

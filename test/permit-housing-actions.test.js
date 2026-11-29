@@ -72,3 +72,26 @@ test('a failed action endpoint does not hide a parcel’s basic housing history'
   assert.equal(result.events.length, 2);
   assert.ok(result.events.every(r => !r.actionDetail));
 });
+
+test('a panel retry only reloads the failed source and joins it with the successful one', async () => {
+  const completed = new Map();
+  const calls = [];
+  let actionAvailable = false;
+  async function fetchPage(op) {
+    calls.push(op);
+    if (op === 'getHpBasisOulnInfo') {
+      return { items: [{ ...parcel, ...dates, mgmHsrgstPk: a }], totalCount: 1 };
+    }
+    if (!actionAvailable) throw new Error('HTTP 502');
+    return { items: [{ ...parcel, mgmHsrgstPk: a, actGbCdNm: '증축', fcNm: '경비실' }], totalCount: 1 };
+  }
+  const load = () => loadHousingPermitHistory(parcel, fetchPage, '2026-11-29', completed);
+  const first = await load();
+  assert.equal(first.actionsUnavailable, true);
+  assert.equal(first.events.length, 2);
+  actionAvailable = true;
+  const second = await load();
+  assert.equal(second.actionsUnavailable, false);
+  assert.deepEqual(second.events.map(r => r.actionDetail), ['경비실 · 증축', '경비실 · 증축']);
+  assert.deepEqual(calls, ['getHpBasisOulnInfo', 'getHpActOulnInfo', 'getHpActOulnInfo']);
+});

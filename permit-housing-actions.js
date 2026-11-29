@@ -56,11 +56,18 @@ export function housingReferenceText(ref) {
   return `${ref.detail}${ref.createdDay ? ` (원본 생성일 ${ref.createdDay})` : ''}`;
 }
 
-export async function loadHousingPermitHistory(params, fetchPage, end) {
+export async function loadHousingPermitHistory(params, fetchPage, end, completed) {
   const query = { ...params, platGbCd: params.platGbCd || '0', ji: params.ji || '0000' };
   const key = parcelKey(query);
   if (!key) throw new Error('조회할 필지를 확인할 수 없습니다.');
-  const collect = op => collectPermitDong(page => fetchPage(op, query, page), 20);
+  // Optional per-panel cache: retry failed sources without dropping data already shown.
+  async function collect(op) {
+    const cacheKey = `${key}:${op}`;
+    if (completed?.has(cacheKey)) return completed.get(cacheKey);
+    const rows = await collectPermitDong(page => fetchPage(op, query, page), 20);
+    completed?.set(cacheKey, rows);
+    return rows;
+  }
   const [bases, acts] = await Promise.allSettled([collect('getHpBasisOulnInfo'), collect('getHpActOulnInfo')]);
   const onlyParcel = result => (result.value || []).filter(row => parcelKey(row) === key);
   const basis = onlyParcel(bases), actions = onlyParcel(acts);
