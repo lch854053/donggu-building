@@ -1,4 +1,4 @@
-import { dashboardChartTypes, dashboardTypes, dashboardView, unpackDashboard } from './dashboard-data.js?v=2';
+import { dashboardChartTypes, dashboardRecentLists, dashboardTypes, dashboardView, unpackDashboard } from './dashboard-data.js?v=3';
 
 const root = document.querySelector('#tab-dashboard');
 const get = name => root.querySelector(`#city-${name}`);
@@ -158,14 +158,7 @@ function chart() {
   get('chart').replaceChildren(plot, key);
 }
 
-function recent() {
-  const earlier = !view.events.length && view.earlier.length;
-  const rows = earlier ? view.earlier : view.events.slice(0,5);
-  get('recent-period').textContent = earlier ? '선택 기간 이전' : '선택 기간 내';
-  if (!rows.length) {
-    get('recent').replaceChildren(empty('표시할 변화 기록이 없습니다.', '다른 행정동이나 기간을 선택해 보세요.'));
-    return;
-  }
+function recentList(rows, earlier) {
   const list = el('ul', '', 'city-activity');
   for (const record of rows) {
     const item = el('li');
@@ -184,7 +177,32 @@ function recent() {
     item.append(row);
     list.append(item);
   }
-  get('recent').replaceChildren(...(earlier ? [el('p','선택한 기간에 기록이 없어 앞선 공개 기록을 보여드립니다.', 'city-note city-recent-notice')] : []), list);
+  return list;
+}
+
+function recent(preserveOpen = false) {
+  const {isEarlier, initial, extra} = dashboardRecentLists(view);
+  const container = get('recent');
+  get('recent-period').textContent = isEarlier ? '선택 기간 이전' : '선택 기간 내';
+  if (!initial.length) {
+    container.replaceChildren(empty('표시할 변화 기록이 없습니다.', '다른 행정동이나 기간을 선택해 보세요.'));
+    return;
+  }
+  const items = [];
+  if (isEarlier) items.push(el('p','선택한 기간에 기록이 없어 앞선 공개 기록을 보여드립니다.', 'city-note city-recent-notice'));
+  items.push(recentList(initial, isEarlier));
+  if (extra.length) {
+    const disclosure = el('details', '', 'city-recent-more');
+    const previous = container.querySelector('.city-recent-more');
+    disclosure.open = preserveOpen && Boolean(previous?.open);
+    const summary = el('summary');
+    summary.append(el('span', `펼치기 · ${format(extra.length)}건 더 보기`, 'city-recent-expand'), el('span', '접기', 'city-recent-collapse'));
+    disclosure.append(summary, recentList(extra, isEarlier));
+    items.push(disclosure);
+  }
+  const keepFocus = preserveOpen && document.activeElement?.matches('.city-recent-more summary');
+  container.replaceChildren(...items);
+  if (keepFocus) container.querySelector('.city-recent-more summary')?.focus({preventScroll:true});
 }
 
 function paintMap() {
@@ -245,7 +263,7 @@ function setupMap(geometry) {
     }
   }).observe(get('map'));
   paintMap();
-  if (view) recent();
+  if (view) recent(true);
 }
 
 function openSection(tab) {

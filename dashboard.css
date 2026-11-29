@@ -54,6 +54,11 @@ button.city-activity-row:hover .city-activity-label{text-decoration:underline;te
 .city-activity-label{font-size:14px;font-weight:650}
 .city-activity-address,.city-activity-row time{font-size:12px;color:var(--city-text)}
 .city-recent-notice{margin-bottom:4px}
+.city-recent-more{margin-top:3px;border-top:1px solid var(--city-line)}
+.city-recent-more summary{min-height:44px;align-content:center;padding-inline:2px;color:var(--accent-deep);font-size:13px;font-weight:650;cursor:pointer}
+.city-recent-more summary:hover{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.city-recent-more:not([open]) :is(.city-recent-collapse,ul),.city-recent-more[open] .city-recent-expand{display:none}
+.city-recent-more ul{border-top:1px solid var(--city-line)}
 .city-action:hover{background:var(--none-bg)}
 .city-compact-action{margin-top:6px;min-height:34px}
 .city-plot{--plot-height:clamp(112px,16vw,175px);position:relative;display:grid;grid-template-columns:2em minmax(0,1fr);gap:0 4px;margin-top:11px;color:var(--city-text);font-size:11px}

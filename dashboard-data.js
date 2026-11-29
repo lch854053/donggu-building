@@ -9,6 +9,13 @@ export const dashboardTypes = [
   { key:'housingInspection', label:'주택 인허가 사용검사', short:'사용검사', color:'#316d74', group:'housing' },
 ];
 export const dashboardChartTypes = ['permit','approval'];
+const recentPageSize = 5;
+
+export function dashboardRecentLists({events, earlier}) {
+  const isEarlier = !events.length && earlier.length > 0;
+  const rows = isEarlier ? earlier : events;
+  return {isEarlier, initial:rows.slice(0, recentPageSize), extra:rows.slice(recentPageSize, 2 * recentPageSize)};
+}
 
 const koreaDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'});
 export const dashboardKoreaDay = timestamp => koreaDate.format(new Date(timestamp));
@@ -61,6 +68,6 @@ export function dashboardView(data, { district = '', months:period = 3 } = {}) {
   return {
     from, through, counts, events, months,
     districts:[...byDistrict].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'ko')),
-    earlier:events.length ? [] : scoped.filter(row => row.day < from).slice(0, 4),
+    earlier:events.length ? [] : scoped.filter(row => row.day < from).slice(0, 2 * recentPageSize),
   };
 }
