@@ -85,9 +85,15 @@ export function summarizeMapBuildings(rows) {
     structures: [...groups].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'ko'))};
 }
 
+// The register is ordered by parcel. A prefix would leave entire neighborhoods off an overview map.
+export function sampleMapRows(rows, limit) {
+  if (rows.length <= limit) return rows;
+  return Array.from({length:limit}, (_, i) => rows[Math.floor((i + .5) * rows.length / limit)]);
+}
+
 const categorical = ['#3b75af', '#ab5337', '#327c6a', '#885fa2', '#8d671d', '#544f8a'];
 export const contextColor = '#84938a';
-export const matchColors = {cond: '#236ca7', apt: '#7255ab', vacant: '#9c3e4d'};
+export const matchColors = {cond: '#236ca7', apt: '#08796e', vacant: '#a65a20'};
 const unknown = ['미확인', '#546370'];
 const extra = ['기타', '#697e83'];
 const bands = {
