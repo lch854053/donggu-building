@@ -595,6 +595,7 @@
   .spatial-map-frame{display:flex;flex-direction:column;gap:9px;padding:8px;scroll-margin-top:12px}
   .map-canvas{position:relative;min-height:390px;height:clamp(390px,53vh,620px);border-radius:8px;overflow:hidden;background:#e4e9e4}
   .spatial-map-frame .leaflet-container{background:#e4e9e4}
+  .spatial-gray-tiles{filter:grayscale(1) contrast(.88) brightness(1.08)}
   .map-view{position:absolute;inset:0}
   .spatial-map-meta{display:grid;gap:3px;padding:0 6px 4px}
   .spatial-map-meta strong{font-size:13px}
