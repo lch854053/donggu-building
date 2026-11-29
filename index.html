@@ -3125,9 +3125,8 @@ function renderHousingPage(){
     const tr = document.createElement("tr");
     tr.style.animationDelay = (Math.min(i,40)*0.01)+"s";
     tr.dataset.kapt = d.kaptCode || "";
-    const clickable = d.kaptCode ? "clickable" : "";
-    const nmCell = d.kaptCode
-      ? `<a href="#" class="h-name h-name-detail ${clickable}" data-dtl="${esc(d.kaptCode)}" data-pnu="${esc(d.pnu||"")}">${esc(d.complexNm)}</a>`
+    const nmCell = d.kaptCode || /^(29110|12210)\d{5}[12](?!0000)\d{8}$/.test(d.pnu)
+      ? `<a href="#" class="h-name h-name-detail clickable" data-dtl aria-expanded="false">${esc(d.complexNm)}</a>`
       : `<span class="h-name-nolink">${esc(d.complexNm)}</span>`;
     const ugFlr = d.ugrndFlr!=null ? d.ugrndFlr : "-";
     const grFlr = d.grndFlr!=null ? d.grndFlr : "-";
@@ -3145,31 +3144,37 @@ function renderHousingPage(){
       <td>${useAprCell(d.useAprDay)}</td>
       <td class="num">${d.parking!=null?fmt(d.parking):"-"}</td>
       <td class="num">${d.tarea!=null?fmt(Math.round(d.tarea)):"-"}</td>`;
+    tr.querySelector("[data-dtl]")?.addEventListener("click", e=>{
+      e.preventDefault();
+      openHousingDetail(d, tr);
+    });
     frag.appendChild(tr);
   });
   body.appendChild(frag);
-  // 공동주택명 클릭 → 같은 행 바로 아래에 인라인 상세 카드 펼치기
-  body.querySelectorAll("[data-dtl]").forEach(a=>{
-    a.addEventListener("click", e=>{ e.preventDefault(); openHousingDetail(a.dataset.dtl, a.dataset.pnu, a.closest("tr")); });
-  });
   renderHousingPager(total, pages, offset, slice.length);
 }
 
 // 열린 인라인 상세 카드 모두 닫기
 function closeHousingDetail(){
   document.querySelectorAll("tr.h-detail-row").forEach(r=>r.remove());
-  document.querySelectorAll(".h-name.active").forEach(a=>a.classList.remove("active"));
+  document.querySelectorAll(".h-name.active").forEach(a=>{
+    a.classList.remove("active");
+    a.setAttribute("aria-expanded", "false");
+  });
 }
 
 // 공동주택명 클릭 → 같은 행 바로 아래에 인라인 상세 카드 표시
-async function openHousingDetail(kaptCode, pnu, row){
+async function openHousingDetail(complex, row){
   if(!row) return;
+  const { kaptCode, pnu } = complex;
 
   // 같은 단지 재클릭 시 토글 닫기
   const next = row.nextElementSibling;
   if(next && next.classList.contains("h-detail-row")){
     next.remove();
-    row.querySelector(".h-name")?.classList.remove("active");
+    const nameEl = row.querySelector(".h-name");
+    nameEl?.classList.remove("active");
+    nameEl?.setAttribute("aria-expanded", "false");
     return;
   }
 
@@ -3178,27 +3183,77 @@ async function openHousingDetail(kaptCode, pnu, row){
 
   // 현재 단지 활성 표시
   const nameEl = row.querySelector(".h-name");
-  if(nameEl) nameEl.classList.add("active");
+  nameEl?.classList.add("active");
+  nameEl?.setAttribute("aria-expanded", "true");
 
   // 상세 행을 바로 다음에 삽입
   const detailRow = document.createElement("tr");
   detailRow.className = "h-detail-row";
-  detailRow.innerHTML = `<td colspan="13"><div class="h-detail-loading">단지 상세정보 불러오는 중…</div></td>`;
+  detailRow.innerHTML = `<td colspan="13">${housingDetailHTML(null, null, null, complex)}</td>`;
   row.after(detailRow);
 
-  // 기본정보 + 상세정보 + 주택인허가 보강 동시 조회
-  const [bass, dtl, hsp] = await Promise.all([
-    fetchAptBass(kaptCode),
-    fetchAptDtl(kaptCode),
-    fetchHspmsComplex(pnu),     // 2단계: K-APT 빈값 보강
-  ]);
   const cell = detailRow.querySelector("td");
-  if(!bass && !hsp){ cell.innerHTML = '<div class="d-empty">상세정보를 불러오지 못했습니다.</div>'; detailRow.scrollIntoView({ block:"nearest", behavior:"smooth" }); return; }
-  cell.innerHTML = housingDetailHTML(bass, dtl, hsp);
+  const history = cell.querySelector(".h-permit-history");
+  const histories = loadComplexPermitSections(pnu, history);
   detailRow.scrollIntoView({ block:"nearest", behavior:"smooth" });
+  if(kaptCode){
+    const [bass, dtl, hsp] = await Promise.allSettled([
+      fetchAptBass(kaptCode), fetchAptDtl(kaptCode), fetchHspmsComplex(pnu),
+    ]);
+    if(detailRow.isConnected && (bass.value || dtl.value || hsp.value)){
+      cell.innerHTML = housingDetailHTML(bass.value, dtl.value, hsp.value, complex);
+      cell.querySelector(".h-permit-history").replaceWith(history);
+    }
+  }
+  await histories;
 }
 
-function housingDetailHTML(b, d, h){
+async function loadComplexPermitSections(pnu, history){
+  const register = history.querySelector("[data-complex-register]");
+  const permits = history.querySelector("[data-complex-permits]");
+  let module, parcel;
+  try {
+    module = await import("./apartment-register-history.js");
+    parcel = module.apartmentParcel(pnu);
+  } catch {
+    register.innerHTML = historyError("건축물대장 조회를 시작하지 못했습니다.");
+    permits.innerHTML = renderHousingHistory(null);
+    return;
+  }
+  if(!history.isConnected) return;
+  if(!parcel){
+    register.innerHTML = '<div class="d-panel-hint">필지번호를 확인할 수 없어 건축물대장을 조회할 수 없습니다.</div>';
+    permits.innerHTML = '<div class="d-sec-title">주택 인허가</div><div class="d-panel-hint">필지번호를 확인할 수 없어 주택 인허가를 조회할 수 없습니다.</div>';
+    return;
+  }
+  await Promise.all([
+    module.loadApartmentRegisterHistory(parcel, async (op, query, pageNo)=>{
+      const { ok, data } = await api("building", { op, ...query, pageNo, numOfRows:100 });
+      if(!ok || data?.error) throw new Error("건축물대장 조회 실패");
+      return { items:data?.titles, totalCount:data?.totalCount };
+    }).then(result=>{
+      if(!register.isConnected) return;
+      const { title, rows } = result;
+      register.innerHTML = rows.length
+        ? `<div class="d-panel-hint">같은 필지의 건축물대장 ${esc(title)} 기준</div>` + miniTable([
+          ...(rows.length > 1 || title === "표제부" ? [{h:"건물·동", f:r=>esc(r.building || "—")}] : []),
+          {h:"건축허가일", f:r=>histDate(r.permit)},
+          {h:"착공일", f:r=>histDate(r.start)},
+          {h:"사용승인일", f:r=>histDate(r.approval)},
+        ], rows)
+        : '<div class="d-empty">건축물대장에서 확인된 날짜가 없습니다.</div>';
+    }).catch(()=>{
+      if(register.isConnected) register.innerHTML = historyError("건축물대장 날짜를 조회하지 못했습니다.");
+    }),
+    loadParcelHousingHistory(parcel).then(data=>{
+      if(permits.isConnected) permits.innerHTML = renderHousingHistory(data);
+    }).catch(()=>{
+      if(permits.isConnected) permits.innerHTML = renderHousingHistory(null);
+    }),
+  ]);
+}
+
+function housingDetailHTML(b, d, h, complex){
   const cnt = v => { const n = Number(v||0); return n>0 ? fmt(n) : "-"; };
   const plain = v => { const s = String(v||"").trim(); return s ? esc(s) : "-"; };
   // 빈값 우선 선택: 첫 인자(비어있으면) 두 번째 인자 사용. K-APT 우선, 빈값 시 HsPms 보강.
@@ -3229,27 +3284,33 @@ function housingDetailHTML(b, d, h){
   return `
   <div class="card d-card">
     <div class="card-head">
-      <h2><span class="num-tag">단지</span>${esc(b?.kaptName || mgm?.cmplxNm || "-")} <span class="badge ok">${esc(b?.codeAptNm||"")}</span></h2>
+      <h2><span class="num-tag">단지</span>${esc(b?.kaptName || complex.complexNm || mgm?.cmplxNm || "-")} <span class="badge ok">${esc(b?.codeAptNm || complex.kind || "")}</span></h2>
       <button class="ghost" onclick="closeHousingDetail()">닫기</button>
     </div>
     <div class="card-body">
-      <div class="d-addr">${esc(b?.doroJuso||b?.kaptAddr||"-")}</div>
-      <div class="d-addr sub">${esc(b?.kaptAddr||"-")}</div>
+      <div class="d-addr">${esc(b?.doroJuso||complex.doroAddr||b?.kaptAddr||"-")}</div>
+      <div class="d-addr sub">${esc(b?.kaptAddr||complex.adres||"-")}</div>
 
       <div class="d-sec-title">규모 · 시공</div>
       <div class="d-kv">
-        <div class="k">세대수</div><div class="v">${fmt(b?.hoCnt||b?.kaptdaCnt||mgm?.hhldCnt)} 세대</div>
-        <div class="k">동수</div><div class="v">${fmt(b?.kaptDongCnt||mgm?.mainBldCnt)} 동</div>
+        <div class="k">세대수</div><div class="v">${fmt(b?.hoCnt||b?.kaptdaCnt||mgm?.hhldCnt||complex.hhld)} 세대</div>
+        <div class="k">동수</div><div class="v">${fmt(b?.kaptDongCnt||mgm?.mainBldCnt||complex.dongCnt)} 동</div>
         <div class="k">층수</div><div class="v">${flr}</div>
-        <div class="k">연면적</div><div class="v">${fmt(b?.kaptTarea||mgm?.totArea)} ㎡</div>
+        <div class="k">연면적</div><div class="v">${fmt(b?.kaptTarea||mgm?.totArea||complex.tarea)} ㎡</div>
         <div class="k">난방방식</div><div class="v">${heat}</div>
         <div class="k">분양형태</div><div class="v">${plain(b?.codeSaleNm)}</div>
         <div class="k">시공사</div><div class="v">${builder}</div>
         <div class="k">시행사</div><div class="v">${plain(b?.kaptAcompany)}</div>
-        <div class="k">사용승인일</div><div class="v">${useAprCell(b?.kaptUsedate)}</div>
+        <div class="k">사용승인일 (단지 정보)</div><div class="v">${useAprCell(b?.kaptUsedate || complex.useAprDay)}</div>
         <div class="k">관리방식</div><div class="v">${mgr}</div>
         ${mgm?.hwayModeCdNm ? `<div class="k">복도형식</div><div class="v">${plain(mgm.hwayModeCdNm)}</div>` : ""}
         ${mgm?.useFuel ? `<div class="k">사용연료</div><div class="v">${plain(mgm.useFuel)}</div>` : ""}
+      </div>
+
+      <div class="h-permit-history">
+        <div class="d-sec-title">건축물대장 기준</div>
+        <div data-complex-register aria-live="polite"><div class="d-panel-hint">건축물대장 불러오는 중…</div></div>
+        <div data-complex-permits><div class="d-sec-title">주택 인허가</div><div class="d-panel-hint" role="status">주택 인허가 이력 불러오는 중…</div></div>
       </div>
 
       <div class="d-sec-title">관리사무소</div>
