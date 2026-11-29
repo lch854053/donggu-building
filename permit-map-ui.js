@@ -1,4 +1,5 @@
 import { permitMapGroups } from './permit-map-data.js';
+import { housingParcelLabel } from './permit-housing-names.js';
 
 const colors = ['#3179c9', '#dc9132', '#359069'];
 const number = new Intl.NumberFormat('ko-KR');
@@ -22,7 +23,7 @@ function markerFill(stages, counts, total) {
 }
 
 export function createPermitMap({ canvas, status, filters }) {
-  let map, markers, dataset, loading, rows = [], stages = [], source, selected = '';
+  let map, markers, dataset, loading, rows = [], stages = [], source, names, selected = '';
   let pendingBounds;
   function fitMap() {
     if (!map || !canvas.clientWidth) return;
@@ -42,12 +43,14 @@ export function createPermitMap({ canvas, status, filters }) {
     for (const parcel of parcels.sort((a, b) => b.count - a.count)) {
       const [lng, lat] = parcel.point;
       const size = Math.min(50, Math.round(17 + Math.sqrt(parcel.count - 1) * 6));
-      const name = `${parcel.key} · ${number.format(parcel.count)}건`;
+      const complex = names?.get(parcel.key);
+      const label = complex ? housingParcelLabel(parcel.key, complex) : parcel.key;
+      const name = `${label} · ${number.format(parcel.count)}건`;
       const dot = node('span');
       dot.style.background = markerFill(stages, parcel.stages, parcel.count);
       dot.setAttribute('aria-hidden', 'true');
       const popup = node('div');
-      popup.append(node('strong', parcel.key));
+      popup.append(node('strong', label));
       const list = node('ul');
       for (const [stage] of stages) {
         const count = parcel.stages.get(stage);
@@ -129,9 +132,10 @@ export function createPermitMap({ canvas, status, filters }) {
   }, { rootMargin: '160px' });
   observer.observe(canvas);
 
-  return (nextSource, nextRows, nextStages) => {
+  return (nextSource, nextRows, nextStages, nextNames) => {
     rows = nextRows;
     stages = nextStages;
+    names = nextNames;
     if (source !== nextSource) {
       source = nextSource;
       selected = '';

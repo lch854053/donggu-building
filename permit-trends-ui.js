@@ -1,18 +1,21 @@
 import { sources, filterPermitPublication, groupPermitParcels, parcelAddress, housingPublication, permitTrendMonths } from './permit-trends.js?v=11';
 import { housingReferenceText } from './permit-housing-actions.js?v=1';
-import { createPermitMap } from './permit-map-ui.js';
+import { createPermitMap } from './permit-map-ui.js?v=2';
+import { permitMapParcel } from './permit-map-data.js';
+import { housingParcelLabel, loadHousingNames } from './permit-housing-names.js';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
 const form = el('form');
 const archIntro = el('intro').textContent;
-const housingIntro = '기존 단지의 시설 변경도 포함합니다. 건수는 주택인허가 대장에 기재된 승인·착공·사용검사 날짜를 센 값으로, 신규 사업 수가 아닙니다.';
+const housingIntro = '기존 단지의 시설 변경도 포함합니다. 건수는 주택인허가 대장에 기재된 승인·착공·사용검사 날짜를 센 값으로, 신규 사업 수가 아닙니다. 괄호 안은 같은 지번의 공동주택 관리 자료에 등록된 단지명입니다.';
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
 const yearNow = Number(today.slice(0, 4));
 const pageSize = 50;
 let rows = [], groups = [], page = 1, report;
 let sourceKey = 'arch', request, publication;
 let parcelReferences = new Map();
+let housingNames = new Map();
 const sourceTabs = document.querySelectorAll('#tab-permits [data-permit-source]');
 const updateMap = createPermitMap({ canvas: el('map'), status: el('map-status'), filters: el('map-filters') });
 
@@ -79,7 +82,10 @@ function renderPage() {
       return tr;
     });
     if (refs?.length) records.push(referenceRow(refs));
-    const address = element('td', group[0].address || '—');
+    const original = group[0].address;
+    const parcel = sourceKey === 'housing' && permitMapParcel(original);
+    const name = housingNames.get(parcel);
+    const address = element('td', name ? housingParcelLabel(parcel, name) : original || '—');
     address.rowSpan = records.length;
     records[0].prepend(address);
     return records;
@@ -274,7 +280,7 @@ function render() {
   page = 1;
   renderPage();
   el('results').hidden = false;
-  updateMap(sourceKey, rows, source.stages);
+  updateMap(sourceKey, rows, source.stages, sourceKey === 'housing' ? housingNames : undefined);
 }
 
 async function load() {
@@ -291,10 +297,14 @@ async function load() {
   setFormDisabled(true);
   status.textContent = '최근 수집 자료를 불러오는 중…';
   try {
-    const response = await fetch(`/permit-trends-${key}.json`, { cache: 'no-cache', signal: controller.signal });
+    const [response, names] = await Promise.all([
+      fetch(`/permit-trends-${key}.json`, { cache: 'no-cache', signal: controller.signal }),
+      housing ? loadHousingNames().catch(() => new Map()) : new Map(),
+    ]);
     if (!response.ok) throw new Error();
     const raw = await response.json();
     if (request !== controller) return;
+    housingNames = names;
     const data = housing ? housingPublication(raw) : raw;
     parcelReferences = new Map();
     for (const ref of data.unlinkedActions || []) {
@@ -343,7 +353,7 @@ el('export').addEventListener('click', () => {
   const book = XLSX.utils.book_new();
   const housing = sourceKey === 'housing';
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows.map(r => ({ 일자: r.day, 행정동: r.dong, 소재지: r.address,
-    ...(housing ? { '기록 종류': r.stage, '행위 내용': actionText(r) } : { 단계: r.stage, '원본 구분': r.kind, 허가번호: r.permitNo, '동구 건축허가현황 보강 항목': r.odcloudFields?.join(', ') }),
+    ...(housing ? { 공동주택명: housingNames.get(permitMapParcel(r.address)) || '', '기록 종류': r.stage, '행위 내용': actionText(r) } : { 단계: r.stage, '원본 구분': r.kind, 허가번호: r.permitNo, '동구 건축허가현황 보강 항목': r.odcloudFields?.join(', ') }),
     주용도: r.use, [housing ? '대장 연면적(㎡)' : '연면적(㎡)']: r.area }))), '상세 이력');
   const references = groups.flatMap(([r]) => parcelReferences.get(parcelAddress(r.address)) || []);
   if (references.length) XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(references.map(ref => ({
