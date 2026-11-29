@@ -231,9 +231,8 @@ function renderResult(container, result, status) {
   container.hidden = false;
 }
 
-export function mountAreaPanel(api) {
+export function mountAreaPanel(panel, api) {
   const {L, bounds, center, zoom, addBasemap} = api;
-  const panel = document.querySelector('#map-sub-area');
   const find = selector => panel.querySelector(selector);
   const map = L.map(find('#area-map'), {maxBounds:bounds, maxBoundsViscosity:0.9, maxZoom:19,
     minZoom:13, doubleClickZoom:false}).setView(center, zoom);
