@@ -17,6 +17,11 @@ export function projectStage(project) {
   return projectStages.findLast(({ key }) => project[key]);
 }
 
+export function projectKinds(projects) {
+  return [...new Set(projects.map(project => project.kind))].sort((a, b) =>
+    a && b ? a.localeCompare(b, 'ko') : Number(Boolean(b)) - Number(Boolean(a)));
+}
+
 export function sortProjectsByArea(projects, order) {
   if (order !== 'area-asc' && order !== 'area-desc') return projects;
   const direction = order === 'area-asc' ? 1 : -1;
@@ -50,19 +55,19 @@ export function permitProjectPublication(records, updatedAt) {
   };
   const projects = [];
   for (const { row } of records) {
-    if (clean(row.archGbCdNm) !== '신축') continue;
     const permit = throughCutoff(permitDate(row.archPmsDay) || row.pmsDay);
     const start = throughCutoff(row.realStcnsDay);
     const approval = throughCutoff(row.useAprDay);
     if (permit < from && approval < yearStart) continue;
     const address = clean(row.platPlc) || clean(row.roadNmPlatPlc);
+    const kind = clean(row.archGbCdNm);
     const name = clean(row.bldNm);
     const use = clean(row.mainPurpsCdNm);
     const area = Number(row.totArea);
-    projects.push({ address, permit, start, approval, ...(name && { name }), ...(use && { use }),
+    projects.push({ address, kind, permit, start, approval, ...(name && { name }), ...(use && { use }),
       ...(Number.isFinite(area) && area > 0 && { area }) });
   }
   const latest = p => [p.permit, p.start, p.approval].sort().at(-1);
   projects.sort((a, b) => latest(b).localeCompare(latest(a)) || a.address.localeCompare(b.address, 'ko'));
-  return { version: 1, updatedAt, projects };
+  return { version: 2, updatedAt, projects };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { permitProjectPublication, permitProjectPeriod, projectStage, projectSummary, sortProjectsByArea } from '../permit-projects.js';
+import { permitProjectPublication, permitProjectPeriod, projectKinds, projectStage, projectSummary, sortProjectsByArea } from '../permit-projects.js';
 import { permitMapGroups } from '../permit-map-data.js';
 
 const updatedAt = '2026-11-28T16:00:00Z';
@@ -31,10 +31,17 @@ test('uses three Seoul calendar years for permits and includes current approvals
     row({ archPmsDay: '20261001', archGbCdNm: '증축' }),
   ], updatedAt);
   assert.deepEqual(projects.map(p => [p.permit, p.start, p.approval]), [
-    ['2023-12-31', '', '2026-11-29'], ['', '', '2026-10-01'],
+    ['2023-12-31', '', '2026-11-29'], ['', '', '2026-10-01'], ['2026-10-01', '', ''],
     ['2025-01-01', '', '2025-12-01'], ['2024-01-01', '', ''],
   ]);
-  assert.deepEqual(projectSummary(projects, '2026-01-01'), { permit: 1, start: 0, approval: 2 });
+  assert.deepEqual(projectSummary(projects, '2026-01-01'), { permit: 2, start: 0, approval: 2 });
+});
+
+test('keeps upstream construction types including blank and combined types without merging records', () => {
+  const kinds = ['신축', ' 증축 ', '대수선', '증축·대수선', ' ', '신축'];
+  const { projects } = permitProjectPublication(kinds.map(archGbCdNm => row({ archGbCdNm, archPmsDay: '20260101' })), updatedAt);
+  assert.deepEqual(projects.map(p => p.kind), ['신축', '증축', '대수선', '증축·대수선', '', '신축']);
+  assert.deepEqual(projectKinds(projects), ['대수선', '신축', '증축', '증축·대수선', '']);
 });
 
 test('popup receives only mapped rows in the selected latest stage; the publication remains intact', () => {
@@ -64,9 +71,10 @@ test('sorts numeric floor areas in both directions, leaving ties stable and miss
 test('initial and weekly publications use the same schema and have an application entry point', () => {
   const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
   const publication = JSON.parse(read('permit-projects.json'));
-  assert.equal(publication.version, 1);
-  assert.ok(publication.projects.length > 0 && publication.projects.every(projectStage));
+  assert.equal(publication.version, 2);
+  assert.ok(publication.projects.length > 0 && publication.projects.every(project => typeof project.kind === 'string' && projectStage(project)));
   assert.match(read('index.html'), /data-permit-source="projects"/);
+  assert.match(read('index.html'), /id="pp-kind"/);
   assert.match(read('.github/workflows/update-permit-trends.yml'), /git add -- permit-projects\.json/);
   assert.match(read('scripts/update-permit-trends.js'), /permitProjectPublication\(records, updatedAt\)/);
 });
