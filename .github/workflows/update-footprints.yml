@@ -45,13 +45,15 @@ jobs:
           BLD_SERVICE_KEY: ${{ secrets.BLD_SERVICE_KEY }}
 
       - name: Validate generated dataset
-        run: node --test test/figure-ground.test.js
+        run: |
+          node --test test/figure-ground.test.js
+          node scripts/build-dong-profile.mjs buildings
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/figure-ground
+          git add data/figure-ground data/dong-profile-buildings.json
           if git diff --cached --quiet; then
             echo "No footprint changes to commit"
           else

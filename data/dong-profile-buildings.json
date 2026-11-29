@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "source": "VWorld GIS건물통합정보 + 도로명주소 건물 + 시설물통합정보",
+  "sourceDate": "2026-08",
+  "referenceYear": 2026,
+  "boundaryDate": "2026-07-01",
+  "unclassified": 169,
+  "rows": {
+    "충장동": {
+      "buildings": 2516,
+      "ageKnown": 1590,
+      "old": 1319,
+      "residential": 494,
+      "km2": 1.072508
+    },
+    "서남동": {
+      "buildings": 1958,
+      "ageKnown": 1177,
+      "old": 831,
+      "residential": 880,
+      "km2": 1.544202
+    },
+    "동명동": {
+      "buildings": 2018,
+      "ageKnown": 1198,
+      "old": 958,
+      "residential": 1212,
+      "km2": 0.449506
+    },
+    "지산1동": {
+      "buildings": 1453,
+      "ageKnown": 1019,
+      "old": 820,
+      "residential": 885,
+      "km2": 0.347183
+    },
+    "산수1동": {
+      "buildings": 2241,
+      "ageKnown": 1474,
+      "old": 1259,
+      "residential": 1483,
+      "km2": 0.571085
+    },
+    "계림2동": {
+      "buildings": 1255,
+      "ageKnown": 922,
+      "old": 787,
+      "residential": 848,
+      "km2": 0.558741
+    },
+    "계림1동": {
+      "buildings": 2418,
+      "ageKnown": 1471,
+      "old": 1221,
+      "residential": 1297,
+      "km2": 0.62655
+    },
+    "산수2동": {
+      "buildings": 1452,
+      "ageKnown": 1185,
+      "old": 1060,
+      "residential": 1136,
+      "km2": 0.885835
+    },
+    "지산2동": {
+      "buildings": 1250,
+      "ageKnown": 848,
+      "old": 663,
+      "residential": 723,
+      "km2": 2.415011
+    },
+    "학동": {
+      "buildings": 1834,
+      "ageKnown": 851,
+      "old": 659,
+      "residential": 962,
+      "km2": 0.683866
+    },
+    "지원1동": {
+      "buildings": 1650,
+      "ageKnown": 1063,
+      "old": 904,
+      "residential": 990,
+      "km2": 1.135241
+    },
+    "지원2동": {
+      "buildings": 2261,
+      "ageKnown": 1226,
+      "old": 844,
+      "residential": 1127,
+      "km2": 26.641459
+    },
+    "학운동": {
+      "buildings": 1537,
+      "ageKnown": 820,
+      "old": 544,
+      "residential": 592,
+      "km2": 11.342836
+    }
+  }
+}

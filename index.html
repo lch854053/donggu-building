@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
 <div class="wrap">
@@ -31,8 +31,9 @@
   <div class="tabs">
     <button class="tab active" id="tab-btn-building" onclick="switchTab('building')">건축물 조회</button>
     <button class="tab" id="tab-btn-permits" onclick="switchTab('permits')">인허가</button>
-    <button class="tab" id="tab-btn-stats" onclick="switchTab('stats')">통계</button>
     <button class="tab" id="tab-btn-map" onclick="switchTab('map')">지도</button>
+    <button class="tab" id="tab-btn-analysis" onclick="switchTab('analysis')">분석</button>
+    <button class="tab" id="tab-btn-stats" onclick="switchTab('stats')">통계</button>
   </div>
 
   <!-- ===== 건축물 조회 ===== -->
@@ -604,7 +605,7 @@
 
   <!-- ===== TAB 7: 지도 ===== -->
   <div id="tab-map" style="display:none">
-    <nav class="subnav-grid subnav-strip" aria-label="지도 메뉴">
+    <nav class="subnav-grid subnav-strip subnav-pair" aria-label="지도 메뉴">
       <button class="subnav-button" type="button" data-map-sub="general" aria-controls="map-sub-general" aria-pressed="true" onclick="switchMapSubtab('general')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg>
         <span>일반지도</span>
@@ -612,10 +613,6 @@
       <button class="subnav-button" type="button" data-map-sub="figure" aria-controls="map-sub-figure" aria-pressed="false" onclick="switchMapSubtab('figure')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v7H3zm11 2h7v12h-7zM3 13h8v8H3zm13 7h5"/></svg>
         <span>건물윤곽지도</span>
-      </button>
-      <button class="subnav-button" type="button" data-map-sub="area" aria-controls="map-sub-area" aria-pressed="false" onclick="switchMapSubtab('area')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 16v-3m4 3V8m4 8v-5"/></svg>
-        <span>구역 종합분석</span>
       </button>
     </nav>
     <div id="map-sub-general" class="map-subpanel">
@@ -742,7 +739,43 @@
         </div>
       </div>
     </div><!-- /map-sub-figure -->
-    <section id="map-sub-area" class="area-panel" hidden aria-labelledby="area-title">
+  </div><!-- /tab-map -->
+
+  <section id="tab-analysis" style="display:none" aria-labelledby="tab-btn-analysis">
+    <nav class="subnav-grid subnav-strip subnav-pair" aria-label="분석 메뉴">
+      <button class="subnav-button" type="button" data-analysis-sub="dong" aria-controls="analysis-sub-dong" aria-pressed="true" onclick="switchAnalysisSubtab('dong')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m12 6 5 4 1 5-6 3-4-4-2-4 6-4Z"/></svg>
+        <span>행정동 분석</span>
+      </button>
+      <button class="subnav-button" type="button" data-analysis-sub="area" aria-controls="analysis-sub-area" aria-pressed="false" onclick="switchAnalysisSubtab('area')">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 16v-3m4 3V8m4 8v-5"/></svg>
+        <span>구역 종합분석</span>
+      </button>
+    </nav>
+    <section id="analysis-sub-dong" class="dong-profile" aria-labelledby="dong-profile-title">
+      <div class="dp-header">
+        <div><h2 id="dong-profile-title">행정동 도시 프로파일</h2><p>건물과 주거 특성을 살펴보고 동구 기준값 또는 다른 행정동과 비교하세요.</p></div>
+        <span class="dp-badge">동구 13개 행정동</span>
+      </div>
+      <p class="dp-status" role="status">행정동 자료를 준비하고 있습니다.</p>
+      <button class="dp-retry" type="button" hidden>다시 불러오기</button>
+      <div class="dp-body" hidden>
+        <div class="dp-controls">
+          <label>기준 행정동<select id="dp-dong"></select></label>
+          <label>비교 대상<select id="dp-compare"></select></label>
+        </div>
+        <dl class="dp-summary" aria-label="선택한 행정동의 주요 지표"></dl>
+        <section class="dp-character" aria-labelledby="dp-chart-title">
+          <h3 id="dp-chart-title">지역 특성 분석</h3>
+          <p class="dp-chart-note">같은 지표에서 바깥쪽일수록 값이 큽니다. 축마다 동구 13개 동의 최댓값을 100으로 환산했습니다.</p>
+          <div class="dp-chart"></div>
+          <ul class="dp-legend" aria-label="차트 범례"></ul>
+          <table class="dp-table"><caption>지역 특성 비교 · 실제 수치</caption><thead></thead><tbody></tbody></table>
+        </section>
+        <details class="dp-method"><summary>자료 출처와 집계 기준</summary><ul></ul></details>
+      </div>
+    </section>
+    <section id="analysis-sub-area" class="area-panel" hidden aria-labelledby="area-title">
       <h2 id="area-title">구역 종합분석</h2>
       <div class="area-tools" role="group" aria-label="구역 그리기">
         <button type="button" data-shape="polygon" aria-pressed="true">다각형 선택</button>
@@ -762,7 +795,7 @@
       <p class="area-status" role="status"></p>
       <div class="area-results" hidden></div>
     </section>
-  </div><!-- /tab-map -->
+  </section><!-- /tab-analysis -->
 
   <div class="footnote">
     - 조회 범위는 전남광주통합특별시 동구이며, 지번·도로명주소로 모두 검색 가능합니다<br>
@@ -2271,7 +2304,7 @@ let B_SUBTAB = "bulk";
 
 /* ---- 상위 탭 전환 ---- */
 function switchTab(which){
-  const tabs = ["building","permits","stats","map"];
+  const tabs = ["building","permits","map","analysis","stats"];
   if(!tabs.includes(which)) which="building";
   for(const t of tabs){
     document.getElementById("tab-"+t).style.display = (t===which)?"block":"none";
@@ -2281,6 +2314,7 @@ function switchTab(which){
   if(which==="permits") document.getElementById('tab-permits').dispatchEvent(new Event('permit-open'));
   if(which==="stats") initStatsTab();
   if(which==="map") switchMapSubtab(MAP_SUBTAB);
+  if(which==="analysis") switchAnalysisSubtab(ANALYSIS_SUBTAB);
 }
 
 function switchBuildingSubtab(key){
@@ -4085,9 +4119,8 @@ async function initVacantTab(){
 
 async function loadVacantData(){
   try{
-    const r = await fetch("/vacantlist_donggu.json");
-    if(!r.ok) throw new Error(`HTTP ${r.status}`);
-    V_DATA = await r.json();
+    const {loadVacantList} = await import('./vacant-source.js');
+    V_DATA = await loadVacantList();
   }catch(e){
     console.error("[loadVacantData]", e);
     V_DATA = [];
@@ -4307,6 +4340,14 @@ async function initStatsTab(){
     return;
   }
   body.innerHTML = renderStats(ST_DATA, ST_SGIS, ST_REB);
+  const list = body.querySelector('#stVacantListCount');
+  if(list) import('./vacant-source.js').then(({loadVacantList, vacantSnapshot}) =>
+    loadVacantList().then(rows => {
+      const {count, dates} = vacantSnapshot(rows);
+      const period = dates.length === 1 ? `, ${dates[0]} 기준` :
+        dates.length > 1 ? `, 기준일 ${dates[0]}~${dates.at(-1)}` : '';
+      list.textContent = ` (${fmt(count)}개소${period})`;
+    })).catch(() => {});
 }
 
 // 지표값 포맷: 정수는 천단위, 소수는 최대 2자리
@@ -4458,6 +4499,11 @@ function renderStats(d, sgis, reb){
       <div class="st-sec">연도별 추이 (동구, ${esc(s[0].year)}~${esc(last.year)})</div>
       ${stLineChart(s, ind.id === "houses")}
       ${cmpHtml}
+      ${ind.id === 'vacant_ratio' ? `<aside class="st-vacant-note" aria-label="빈집 수 집계 기준">
+        <strong>건축물 조회의 빈집 수와 왜 다른가요?</strong>
+        <p><b>통계</b>는 <a href="https://kosis.kr/civilComplaint/qnaDetail.do?boardIdx=24389">KOSIS 주택총조사</a>의 ${esc(last.year)}년 11월 1일 기준 미거주 주택${last.sub == null ? '' : ` ${stFmt(last.sub)}호`}입니다. 신축 후 미입주, 매매·임대 대기, 이사 등으로 일시적으로 비어 있는 주택도 포함합니다.</p>
+        <p><b>건축물 조회 → 빈집</b>은 동구가 정비·활용 등에 쓰도록 공개한 <a href="https://www.data.go.kr/data/15144631/fileData.do">개별 빈집 현황 목록</a><span id="stVacantListCount"></span>을 집계합니다. 대상과 기준일, 단위(주택 호수와 공개 목록 개소)가 달라 두 수치를 직접 비교할 수 없습니다.</p>
+      </aside>` : ''}
     </div>`;
   }
   html += `</div>`;
@@ -5528,31 +5574,48 @@ function setFigureGroundShape(shape){
   setTimeout(()=>FG_MAP?.invalidateSize(), 60);
 }
 
-let areaPanelPromise;
 function switchMapSubtab(which){
-  if(!["general","figure","area"].includes(which)) which = "general";
+  if(!["general","figure"].includes(which)) which = "general";
   MAP_SUBTAB = which;
   document.querySelectorAll("[data-map-sub]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.mapSub === which));
   });
   document.getElementById("map-sub-general").style.display = which === "general" ? "" : "none";
   document.getElementById("map-sub-figure").style.display = which === "figure" ? "" : "none";
-  document.getElementById("map-sub-area").hidden = which !== "area";
   if(which === "general") initMapTab();
-  else if(which === "figure") initFigureGroundMap();
-  else {
-    areaPanelPromise ||= import('./map-area.js').then(({mountAreaPanel}) => mountAreaPanel({
-      L, bounds:MAP_BOUNDS, center:M_MAP?.getCenter() || MAP_CENTER,
-      zoom:M_MAP?.getZoom() || MAP_DEFAULT_ZOOM, addBasemap:addGeneralBasemap,
-      fetchDemolDong, mergeDemol, demolDedupeKey,
-    }));
-    areaPanelPromise.then(map => {
-      if(MAP_SUBTAB === "area") map.invalidateSize();
-    }).catch(() => {
-      areaPanelPromise = null;
-      document.querySelector('.area-status').textContent = '분석 지도를 열지 못했습니다. 다른 지도 탭으로 이동한 뒤 다시 열어 주세요.';
-    });
+  else initFigureGroundMap();
+}
+
+let ANALYSIS_SUBTAB = "dong";
+let areaPanelPromise, dongPanelPromise;
+function switchAnalysisSubtab(which){
+  if(!["dong","area"].includes(which)) which = "dong";
+  ANALYSIS_SUBTAB = which;
+  for(const button of document.querySelectorAll("[data-analysis-sub]")){
+    const active = button.dataset.analysisSub === which;
+    button.setAttribute("aria-pressed", String(active));
+    document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
   }
+  if(which === "dong"){
+    const panel = document.getElementById("analysis-sub-dong");
+    dongPanelPromise ||= import('./dong-profile-ui.js').then(({mountDongProfile}) => mountDongProfile(panel)).catch(() => {
+      dongPanelPromise = null;
+      panel.querySelector('.dp-status').textContent = '행정동 분석을 열지 못했습니다. 탭을 다시 선택해 주세요.';
+    });
+    return;
+  }
+  const panel = document.getElementById("analysis-sub-area");
+  areaPanelPromise ||= import('./map-area.js?v=2').then(({mountAreaPanel}) => mountAreaPanel(panel, {
+    L, bounds:MAP_BOUNDS, center:M_MAP?.getCenter() || MAP_CENTER,
+    zoom:M_MAP?.getZoom() || MAP_DEFAULT_ZOOM, addBasemap:addGeneralBasemap,
+    fetchDemolDong, mergeDemol, demolDedupeKey,
+  }));
+  areaPanelPromise.then(map => {
+    if(!panel.hidden && panel.offsetWidth) map.invalidateSize();
+  }).catch(() => {
+    areaPanelPromise = null;
+    panel.querySelector('.area-status').textContent = '분석 지도를 열지 못했습니다. 구역 종합분석 탭을 다시 선택해 주세요.';
+  });
 }
 
 async function initFigureGroundMap(){
