@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { dashboardView, dashboardWindow, unpackDashboard } from '../dashboard-data.js';
+import { dashboardRecentLists, dashboardView, dashboardWindow, unpackDashboard } from '../dashboard-data.js';
 import { dashboardPublication } from '../scripts/build-city-dashboard.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -72,4 +72,12 @@ test('checked-in dashboard matches weekly publications', () => {
   assert.equal(data.districts.length,13);
   assert.ok(data.events.some(row => row.point));
   assert.ok(data.events.some(row => !row.point));
+});
+
+test('recent changes use five records by default and at most ten after expanding', () => {
+  const events = Array.from({length:12}, (_, i) => ({id:i}));
+  assert.deepEqual(dashboardRecentLists({events, earlier:[]}), {isEarlier:false, initial:events.slice(0,5), extra:events.slice(5,10)});
+  assert.deepEqual(dashboardRecentLists({events:events.slice(0,5), earlier:[]}).extra, []);
+  assert.deepEqual(dashboardRecentLists({events:events.slice(0,7), earlier:[]}).extra, events.slice(5,7));
+  assert.deepEqual(dashboardRecentLists({events:[], earlier:events}), {isEarlier:true, initial:events.slice(0,5), extra:events.slice(5,10)});
 });
