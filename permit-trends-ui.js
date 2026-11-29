@@ -17,6 +17,7 @@ let sourceKey = 'arch', request, publication;
 let parcelReferences = new Map();
 let housingNames = new Map();
 const sourceTabs = document.querySelectorAll('#tab-permits [data-permit-source]');
+const projectPanel = document.getElementById('pp-panel');
 const updateMap = createPermitMap({ canvas: el('map'), status: el('map-status'), filters: el('map-filters') });
 
 function setFormDisabled(disabled) {
@@ -35,9 +36,14 @@ for (const tab of sourceTabs) {
       button.classList.toggle('active', button === tab);
       button.setAttribute('aria-pressed', String(button === tab));
     }
-    el('results').hidden = true;
-    publication = undefined;
-    load();
+    const showProjects = key === 'projects';
+    el('panel').hidden = showProjects;
+    projectPanel.hidden = !showProjects;
+    if (!showProjects) {
+      el('results').hidden = true;
+      publication = undefined;
+    }
+    openPermitView();
   });
 }
 
@@ -339,7 +345,14 @@ async function load() {
   }
 }
 
-document.getElementById('tab-permits').addEventListener('permit-open', load);
+function openPermitView() {
+  if (sourceKey !== 'projects') return load();
+  import('./permit-projects-ui.js').then(({ loadPermitProjects }) => loadPermitProjects(projectPanel)).catch(() => {
+    projectPanel.querySelector('#pp-status').textContent = '진행현황 화면을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';
+  });
+}
+
+document.getElementById('tab-permits').addEventListener('permit-open', openPermitView);
 form.addEventListener('submit', event => event.preventDefault());
 form.addEventListener('change', render);
 
