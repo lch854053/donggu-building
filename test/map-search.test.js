@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {approvalAge, mapStyle, matchesMapBuilding, parcelDong, presets, summarizeMapBuildings, unpackMapBuildings} from '../map-search-data.js';
-import {mapSearchPublication} from '../scripts/map-search-publication.js';
+import {mapSearchParcelLocations, mapSearchPublication} from '../scripts/map-search-publication.js';
+import {locatePermitDong} from '../scripts/permit-spatial.js';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 
@@ -47,6 +48,21 @@ test('publication keeps same-parcel building records separate and does not assig
   assert.equal(parcelDong('10100200010000', mapping), ''); // mountain parcel cannot use the address map for ordinary lots
 });
 
+test('publication rejects a mismatched footprint even when its PNU exactly matches the register', () => {
+  const mapping = {hdong2bjd:{'계림1동':['10900'], '계림2동':['10900'], '지원1동':['12200']},
+    jibun2hdong:{'1090002950017':'계림1동', '1090002950018':'계림1동'}};
+  const verified = [126.919243,35.156409], wrong = [126.927497,35.128083];
+  const keys = ['10900102950017','10900102950018','10900102950019','10900102950020','12200100010000'];
+  const footprints = [
+    [0,wrong,'지원1동'], [0,verified,'계림1동'],
+    [1,wrong,'계림2동'], [2,wrong,'지원1동'],
+    [3,verified,'계림1동'], [3,[126.92,35.157],'계림2동'], [4,wrong,null],
+  ].map(([i,point,dong], j) => ({pnu:`12210${keys[i]}`, point,dong,cell:'cells/a.geojson',id:String(j)}));
+  const {parcels, dongs} = mapSearchParcelLocations(keys, footprints, mapping);
+  assert.deepEqual(parcels, {[keys[0]]:[verified]}); // No outline when the original join is not one-to-one.
+  assert.deepEqual(keys.map(key => dongs.get(key)), ['계림1동','계림1동','','','지원1동']);
+});
+
 test('summary excludes unknowns from averages but retains their records in counts and distributions', () => {
   const stats = summarizeMapBuildings([{age:0, grndFlr:2, strct:'벽돌구조', point:[126,35]},
     {age:40, grndFlr:null, strct:'벽돌구조'}, {age:null, grndFlr:4, strct:''}]);
@@ -70,4 +86,18 @@ test('current published spatial records reconcile with its companion title aggre
   assert.ok(buildings.some(row => row.shape));
   assert.ok(buildings.some(row => !row.point));
   assert.ok(buildings.some(row => row.point && !row.shape));
+});
+
+test('경양로271번길 11 uses the verified 계림동 295-17 parcel, not the duplicate footprint in 지원1동', () => {
+  const publication = read('data/map-search-buildings.json');
+  const boundaries = read('data/permit-admin-boundaries.geojson').features;
+  const rows = unpackMapBuildings(publication, publication.sourceDate).filter(row => row.platPlc.includes('경양로271번길 11 (계림동)'));
+  assert.ok(rows.length > 0);
+  for (const row of rows) {
+    assert.equal(row.pnu, '10900102950017');
+    assert.equal(row.hdong, '계림1동');
+    assert.equal(locatePermitDong(row.point, boundaries), '계림1동');
+    assert.ok(Math.hypot(row.point[0]-126.91931,row.point[1]-35.15635) < .00012);
+    assert.equal(row.shape, undefined);
+  }
 });
