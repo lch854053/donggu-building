@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "year": 2025,
+  "tableId": "DT_1JU1501",
+  "rows": {
+    "충장동": {
+      "total": 2221,
+      "collective": 1625
+    },
+    "동명동": {
+      "total": 1200,
+      "collective": 229
+    },
+    "계림1동": {
+      "total": 3935,
+      "collective": 2597
+    },
+    "계림2동": {
+      "total": 5632,
+      "collective": 5243
+    },
+    "산수1동": {
+      "total": 3393,
+      "collective": 1929
+    },
+    "산수2동": {
+      "total": 3890,
+      "collective": 2818
+    },
+    "지산1동": {
+      "total": 1565,
+      "collective": 680
+    },
+    "지산2동": {
+      "total": 1913,
+      "collective": 1243
+    },
+    "서남동": {
+      "total": 1096,
+      "collective": 370
+    },
+    "학동": {
+      "total": 3136,
+      "collective": 2806
+    },
+    "학운동": {
+      "total": 4647,
+      "collective": 4111
+    },
+    "지원1동": {
+      "total": 3935,
+      "collective": 3069
+    },
+    "지원2동": {
+      "total": 8483,
+      "collective": 7619
+    }
+  }
+}

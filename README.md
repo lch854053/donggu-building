@@ -15,6 +15,12 @@
 - 건축·주택 인허가 주간 수집 자료 조회 및 엑셀 다운로드
 - VWorld 건물 footprint 기반 Figure-Ground 테마지도 제공
 
+### 행정동 분석 자료 갱신
+
+- 개발활동은 건축허가 공개 자료의 최근 5년 연면적으로 계산하며, 주간 인허가 갱신에서 자동 집계합니다.
+- 건축 밀도와 주거용 연면적 비율은 건축HUB 일반건축물대장·표제부를 월간 통계 갱신에서 집계합니다. 수동 갱신은 `node scripts/update-dong-profile-floor-area.mjs` (`BLD_SERVICE_KEY` 필요)로 실행합니다. 주거용은 주용도 분류이며, 복합용도 건물의 층별 면적을 분리한 값은 아닙니다.
+- 공동주택 비율은 [KOSIS DT_1JU1501 대량통계](https://kosis.kr/statisticsList/mass/mass_list.jsp?org_id=101&process=statHtml&tbl_id=DT_1JU1501)의 읍면동판을 사용합니다(연도 끝자리 0·5). 압축을 푼 뒤 `python3 scripts/import-dong-profile-housing.py <CSV>`로 검증·갱신합니다.
+
 ## 로컬 실행
 
 Node.js 20 이상과 Vercel CLI가 필요합니다.
