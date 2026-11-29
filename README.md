@@ -14,12 +14,14 @@
 - 빈집 등급·위치 및 KOSIS·SGIS·한국부동산원 통계 제공
 - 건축·주택 인허가 주간 수집 자료 조회 및 엑셀 다운로드
 - VWorld 건물 footprint 기반 Figure-Ground 테마지도 제공
+- 일반 지도 공간검색: 소스별 필터, 빠른 검색, 지도 색상 테마와 구조별 분포
 
 ### 행정동 분석 자료 갱신
 
 - 개발활동은 건축허가 공개 자료의 최근 5년 연면적으로 계산하며, 주간 인허가 갱신에서 자동 집계합니다.
 - 건축 밀도와 주거용 연면적 비율은 건축HUB 일반건축물대장·표제부를 월간 통계 갱신에서 집계합니다. 수동 갱신은 `node scripts/update-dong-profile-floor-area.mjs` (`BLD_SERVICE_KEY` 필요)로 실행합니다. 주거용은 주용도 분류이며, 복합용도 건물의 층별 면적을 분리한 값은 아닙니다.
 - 공동주택 비율은 [KOSIS DT_1JU1501 대량통계](https://kosis.kr/statisticsList/mass/mass_list.jsp?org_id=101&process=statHtml&tbl_id=DT_1JU1501)의 읍면동판을 사용합니다(연도 끝자리 0·5). 압축을 푼 뒤 `python3 scripts/import-dong-profile-housing.py <CSV>`로 검증·갱신합니다.
+- 일반 지도 건축물 검색용 `data/map-search-buildings.json`도 같은 건축HUB 표제부 갱신에서 생성합니다. 표제부와 도형이 같은 지번에서 각각 1건일 때만 윤곽을 연결하고, 그 외는 해당 지번의 대표점 또는 위치 미확인으로 표시합니다.
 
 ## 로컬 실행
 

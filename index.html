@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=27">
+<link rel="stylesheet" href="styles.css?v=28">
 </head>
 <body>
 <div class="wrap">
@@ -616,79 +616,72 @@
       </button>
     </nav>
     <div id="map-sub-general" class="map-subpanel">
-    <div class="map-layout">
-      <!-- 사이드 패널: 소스 선택 + 조건 필터 + 결과목록 -->
-      <aside class="map-side" id="mapSide">
-        <div class="ms-section">
-          <div class="ms-label">데이터 소스</div>
-          <div class="map-source-grid" id="mapSourceGrid">
-            <label class="ms-chk"><input type="checkbox" value="vacant" checked><span class="ms-dot ms-dot-vacant"></span>빈집현황</label>
-            <label class="ms-chk"><input type="checkbox" value="apt" checked><span class="ms-dot ms-dot-apt"></span>공동주택</label>
-            <label class="ms-chk"><input type="checkbox" value="cond"><span class="ms-dot ms-dot-cond"></span>건축물(조건검색)</label>
-          </div>
+      <h2 class="spatial-title">건축물 공간검색</h2>
+      <div class="spatial-workspace">
+        <div class="spatial-tools">
+          <form id="map-search-form" class="spatial-panel">
+            <fieldset class="spatial-section"><legend>데이터 소스</legend>
+              <div class="spatial-sources">
+                <label><input type="checkbox" name="source" value="cond" checked>건축물</label>
+                <label><input type="checkbox" name="source" value="apt">공동주택</label>
+                <label><input type="checkbox" name="source" value="vacant">빈집</label>
+              </div>
+            </fieldset>
+            <fieldset class="spatial-section"><legend>검색 조건</legend>
+              <label class="spatial-field">대상 지역<select name="dong"><option value="">동구 전체</option></select></label>
+              <div class="spatial-grid" data-source-filters="cond">
+                <label class="spatial-field">주용도<select name="purpose"><option value="">전체</option><option value="@home">주거용 전체</option><option value="@shops">근린생활시설·판매시설</option></select></label>
+                <label class="spatial-field">구조<select name="structure"><option value="">전체</option><option value="@masonry">조적·목구조</option></select></label>
+                <label class="spatial-field">건축물 경과연수<select name="age"><option value="">전체</option></select></label>
+                <label class="spatial-field">지상층수<select name="floors"><option value="">전체</option></select></label>
+              </div>
+              <details id="map-search-advanced">
+                <summary>상세 검색 조건</summary>
+                <div class="spatial-grid" data-source-filters="cond">
+                  <label class="spatial-field">최소 연면적 (㎡)<input type="number" min="0" step="any" name="minArea" placeholder="제한 없음"></label>
+                  <label class="spatial-field">최대 연면적 (㎡)<input type="number" min="0" step="any" name="maxArea" placeholder="제한 없음"></label>
+                </div>
+                <label class="spatial-field" data-source-filters="apt" hidden>단지 종류<select name="kind"><option value="">전체</option></select></label>
+                <label class="spatial-field" data-source-filters="vacant" hidden>빈집 등급<select name="grade"><option value="">전체</option></select></label>
+              </details>
+            </fieldset>
+            <fieldset class="spatial-section"><legend>지도 표현 방식</legend>
+              <div id="map-search-modes" class="spatial-modes"></div>
+              <p class="spatial-note">색상 분류는 건축물에 적용됩니다. 공동주택과 빈집은 소스별 색으로 표시합니다.</p>
+            </fieldset>
+            <div class="spatial-actions">
+              <button type="submit" class="run" id="mapRunBtn" disabled>지도에서 검색</button>
+              <button type="reset" class="spatial-quiet">검색 조건 초기화</button>
+            </div>
+            <p id="mapHint" class="spatial-note" role="status">검색 기능을 준비하고 있습니다.</p>
+          </form>
+          <section class="spatial-panel spatial-quick" aria-labelledby="map-quick-title">
+            <h3 id="map-quick-title">빠른 검색</h3>
+            <div id="map-search-presets"></div>
+          </section>
         </div>
-
-        <div class="ms-section">
-          <div class="field">
-            <label>행정동</label>
-            <select id="map-hdong"><option value="__ALL__">전체</option></select>
+        <div class="spatial-output">
+          <div class="spatial-map-frame">
+            <div class="map-canvas">
+              <div id="mapView" class="map-view" aria-label="검색 결과 지도"></div>
+              <div id="mapCard" class="map-card" style="display:none"></div>
+            </div>
+            <div class="spatial-map-meta">
+              <strong id="map-search-caption">동구 전체 · 검색 일치 여부</strong>
+              <span id="map-search-viewport" class="spatial-note"></span>
+              <ul id="mapLegend" class="spatial-legend" aria-label="지도 범례"></ul>
+            </div>
           </div>
+          <section id="map-search-results" class="spatial-panel spatial-results" aria-labelledby="map-result-title" aria-busy="false">
+            <h3 id="map-result-title">검색 결과</h3>
+            <p id="map-search-query" class="spatial-note">대상 지역과 조건을 선택하거나 빠른 검색을 실행하세요.</p>
+            <div id="map-search-metrics" hidden></div>
+            <div id="map-search-distribution" hidden></div>
+            <div id="map-search-list" hidden></div>
+            <p id="map-search-source" class="spatial-note" hidden></p>
+          </section>
         </div>
-
-        <!-- 소스별 조건 (기본 숨김, 소스 선택 시 노출) -->
-        <div class="ms-section" id="map-cond-vacant" style="display:none">
-          <div class="field">
-            <label>등급 <span class="sel-hint">(미선택 = 전체)</span></label>
-            <div class="ms" id="map-ms-vgrade"></div>
-          </div>
-        </div>
-        <div class="ms-section" id="map-cond-apt" style="display:none">
-          <div class="field">
-            <label>단지종류 <span class="sel-hint">(미선택 = 전체)</span></label>
-            <div class="ms" id="map-ms-hkind"></div>
-          </div>
-        </div>
-        <div class="map-data-date" id="mapVacantDate" style="display:none"></div>
-        <div class="ms-section" id="map-cond-cond" style="display:none">
-          <div class="field">
-            <label>용도 <span class="sel-hint">(미선택 = 전체)</span></label>
-            <div class="ms" id="map-ms-purps"></div>
-          </div>
-          <div class="field">
-            <label>구조 <span class="sel-hint">(미선택 = 전체)</span></label>
-            <div class="ms" id="map-ms-strct"></div>
-          </div>
-        </div>
-
-        <div class="ms-section">
-          <div class="controls">
-            <button class="run" id="mapRunBtn" onclick="runMapSearch()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-              조회
-            </button>
-            <span class="cond-hint" id="mapHint"></span>
-          </div>
-        </div>
-
-        <!-- 결과목록 -->
-        <div class="ms-section map-results" id="mapResultsWrap" style="display:none">
-          <div class="map-results-head">
-            <span>결과 <b id="mapResultCount">0</b>건</span>
-            <button class="ghost-sm" onclick="clearMapSelection()">선택 해제</button>
-          </div>
-          <div class="map-results-list" id="mapResultsList"></div>
-        </div>
-      </aside>
-
-      <!-- 지도 영역 -->
-      <div class="map-canvas">
-        <div id="mapView" class="map-view"></div>
-        <div class="map-legend" id="mapLegend"></div>
-        <div class="map-loading" id="mapLoading" style="display:none">불러오는 중…</div>
-        <!-- 폴리곤 클릭 시 상세카드 -->
-        <div class="map-card" id="mapCard" style="display:none"></div>
       </div>
-    </div>
     </div><!-- /map-sub-general -->
 
     <div id="map-sub-figure" class="map-subpanel" style="display:none">
@@ -4544,258 +4537,27 @@ function renderSgisStats(d){
 }
 
 
-/* ============================================================
-   지도 탭 (Map)
-   - 사이드 패널: 데이터 소스(빈집/공동주택/건축물조건검색) + 조건 필터
-   - 지도: VWorld 항공타일 + 연속지적도 폴리곤을 소스별 색상으로 표시
-   - 폴리곤 클릭 → 소스별 상세카드 (공동주택은 K-apt 풀세트)
-   - 조건검색(건축물)은 live API → 뷰포트 내 PNU만 일괄 폴리곤 조회
-   ============================================================ */
-
-// 동구 중심좌표 (광주 동구청)
+/* 일반 지도: 공간검색 패널과 기존 상세카드 */
 const MAP_CENTER = [35.1595, 126.9225];
 const MAP_DEFAULT_ZOOM = 15;
-// 동구 경계 (데이터 실측값 + 여유) — 타일 로드·패닝·축소를 이 영역으로 제한해 로딩 단축
 const MAP_BOUNDS = [[35.068, 126.889], [35.185, 127.008]];
-// 조회(결과 전체 맞춤) 시 줌 하한선 — 결과가 넓게 퍼져도 이 줌보다 더 축소하지 않음
-// (maxZoom=19가 가장 확대. 15면 최대확대에서 5단계 축소한 수준)
-const MAP_SEARCH_ZOOM_FLOOR = 15;
-
-let M_MAP = null;            // Leaflet 인스턴스
-let M_TILE = [];             // 타일 레이어
-let M_LAYER = {};            // 소스별 레이어 그룹: { vacant:L.FeatureGroup, apt:L.FeatureGroup, cond:L.FeatureGroup }
-let M_DATA = {               // 소스별 정적 데이터 캐시
-  vacant: [],                // vacant_geo.json
-  apt: [],                   // apt_geo.json
-};
-let M_RESULTS = { vacant: [], apt: [], cond: [] };  // 필터 적용 후 결과(원본 객체 배열)
-let M_MS = {};               // 다중선택 컴포넌트
-let M_INITIALIZED = false;
-let M_INIT_PROMISE = null;   // 지도 초기화 중복 실행 방지 + 조회 대기용
-let M_COND_SEARCH_ID = 0;    // 중복 조회 시 오래된 응답의 결과 덮어쓰기 방지
-let M_MOVE_TIMER = null;
-const COND_PNU_CACHE = new Map();  // 조건검색: pnu → geometry (뷰포트 갱신 캐시)
-const COND_CHUNK = 50;             // 조건검색 폴리곤 일괄조회 단위
-const COND_MAX_VIEWPORT = 500;     // 뷰포트 내 폴리곤 일괄표시 상한 (초과 시 상한만 먼저 표시 + 줌인 안내)
-let M_BJD_BOUNDS = null;           // bjd_bounds.json: 법정동코드(5) → { name, b:[minX,minY,maxX,maxY] }
-let M_VACANT_BASE_DATE = "";       // vacantlist_donggu.json의 빈집 API 기준일
-
-// 조건검색 결과에서 제외할 PNU 블랙리스트.
-// VWorld 연속지적도 원본 폴리곤이 지적(토지) 형태상 특이하게 보이는 필지를 결과 목록·폴리곤 모두에서 숨김.
-const COND_PNU_BLACKLIST = new Set([
-  "2911011800102700003",  // 조선대2길 110 (서석동 270-3) — 폴리곤 모양이 비정상적으로 보임
-  "2911011800103750000", // 필문대로 309 (서석동 산375, 조선대학교) — 대지 광장형이라 폴리곤이 이상하게 보임
-]);
-
-// ── 색상 정의 ──
-const M_COLOR = {
-  vacant: {
-    "1등급":"#2f7d5b", "2등급":"#d4a017", "3등급":"#d97706", "4등급":"#a4322f",
-    "_default":"#a4322f",
-  },
-  apt: {
-    "아파트":"#2563eb", "연립":"#0891b2", "다세대":"#7c3aed",
-    "오피스텔":"#ea580c", "도시형생활주택":"#db2777", "_default":"#475569",
-  },
-  cond: { "_default":"#16a34a" },
-};
-function mapColor(source, attr){
-  const set = M_COLOR[source] || M_COLOR.cond;
-  return set[attr] || set._default;
-}
-
-// ── 복수 PNU → GeoJSON FeatureCollection (api/vworld-parcel.js ?pnus=)
-async function parcelsFromPNUs(pnuArray){
-  if(!pnuArray.length) return [];
-  const out = [];
-  for(let i = 0; i < pnuArray.length; i += COND_CHUNK){
-    const chunk = pnuArray.slice(i, i + COND_CHUNK);
-    const { ok, data } = await api("vworld-parcel", { pnus: chunk.join(",") });
-    if(ok && data && Array.isArray(data.features)){
-      for(const f of data.features){
-        if(f && f.geometry) out.push(f);
-      }
-    }
-  }
-  return out;
-}
-
-// ── 지도 초기화 (최초 1회) ──
-async function initMapTab(){
-  if(!M_INITIALIZED){
-    if(!M_INIT_PROMISE){
-      M_INIT_PROMISE = (async()=>{
-        // 정적 데이터가 준비된 뒤 필터를 만들면 빈집 등급 목록도 누락되지 않는다.
-        await loadMapStaticData();
-        buildMapFilters();
-        await loadMapHaengjeong();
-        initMapLeaflet();
-        bindMapCardEsc();
-        M_INITIALIZED = true;
-      })().catch(e=>{
-        M_INIT_PROMISE = null;
-        throw e;
-      });
-    }
-    await M_INIT_PROMISE;
-  }
-  // 소스 체크박스 상태에 따라 조건 섹션 노출
-  syncMapCondSections();
-  // 줌 레벨에 맞는 범례 렌더
-  renderMapLegend();
-  setTimeout(()=>{ try{ M_MAP && M_MAP.invalidateSize(); }catch(e){} }, 120);
-}
-
-// 행정동 드롭다운 구성 (haengjeong.json 재사용)
-async function loadMapHaengjeong(){
-  const sel = document.getElementById("map-hdong");
-  if(sel.options.length > 1) return;
-  // jibun2hdong(번지 단위 정확 매핑)도 필요 → HJ 전체 로드.
-  // 조건검색 탭의 loadHaengjeong 이 이미 채웠으면 재사용.
-  if(!HJ){
-    try{
-      const r = await fetch("/haengjeong.json");
-      HJ = await r.json();
-    }catch(e){ console.error("[loadMapHaengjeong]", e); return; }
-  }
-  // ALL_BJD 도 채워둬 runCondForMap("전체") 가 빈 결과를 내지 않도록(loadHaengjeong 스킵 대비).
-  if(!ALL_BJD.length){
-    const set = new Set();
-    Object.values(HJ.hdong2bjd || {}).forEach(arr => arr.forEach(c => set.add(c)));
-    ALL_BJD = [...set];
-  }
-  const dongs = Object.keys(HJ.hdong2bjd || {}).sort((a,b)=>a.localeCompare(b,"ko"));
-  for(const d of dongs){
-    const opt = document.createElement("option");
-    opt.value = d; opt.textContent = d;
-    sel.appendChild(opt);
-  }
-}
-
-// 정적 폴리곤 데이터 로드 (vacant_geo.json, apt_geo.json, bjd_bounds.json)
-async function loadMapStaticData(){
-  if(M_DATA.vacant.length === 0){
-    try{
-      const r = await fetch("/vacant_geo.json");
-      if(r.ok) M_DATA.vacant = await r.json();
-    }catch(e){ console.error("[loadMapStaticData vacant]", e); }
-  }
-  if(M_DATA.apt.length === 0){
-    try{
-      const r = await fetch("/apt_geo.json");
-      if(r.ok) M_DATA.apt = await r.json();
-    }catch(e){ console.error("[loadMapStaticData apt]", e); }
-  }
-  if(!M_BJD_BOUNDS){
-    try{
-      const r = await fetch("/bjd_bounds.json");
-      if(r.ok) M_BJD_BOUNDS = await r.json();
-    }catch(e){ console.error("[loadMapStaticData bjd_bounds]", e); }
-  }
-  if(!M_VACANT_BASE_DATE){
-    try{
-      const r = await fetch("/vacantlist_donggu.json");
-      if(r.ok){
-        const rows = await r.json();
-        const dated = Array.isArray(rows) ? rows.find(d => d?.baseDate) : null;
-        M_VACANT_BASE_DATE = String(dated?.baseDate || "").trim();
-      }
-    }catch(e){ console.error("[loadMapStaticData vacant date]", e); }
-  }
-  const dateEl = document.getElementById("mapVacantDate");
-  if(dateEl) dateEl.textContent = M_VACANT_BASE_DATE ? `조회 기준일: ${M_VACANT_BASE_DATE}` : "";
-}
-
-// 사이드 패널 다중선택 필터 구성
-function buildMapFilters(){
-  if(M_MS.vgrade) return;
-  // 빈집 등급
-  const vacantGrades = [...new Set(M_DATA.vacant.map(d => d.grade).filter(Boolean))].sort();
-  if(vacantGrades.length) M_MS.vgrade = buildMultiselect("map-ms-vgrade", vacantGrades, false);
-  // 공동주택 종류
-  M_MS.hkind = buildMultiselect("map-ms-hkind", HKIND_OPTS, false);
-  // 건축물 용도/구조 — 지도 탭엔 별도 공동주택 소스가 있으므로 '공동주택' 용도는 제외
-  const MAP_PURPS_OPTS = PURPS_OPTS.filter(o => o !== "공동주택");
-  M_MS.purps = buildMultiselect("map-ms-purps", MAP_PURPS_OPTS);
-  M_MS.strct = buildMultiselect("map-ms-strct", STRCT_OPTS);
-}
-
-// 소스 체크 상태 → 조건 섹션 노출 동기화
-function syncMapCondSections(){
-  const sources = mapSelectedSources();
-  document.getElementById("map-cond-vacant").style.display = sources.includes("vacant") ? "" : "none";
-  document.getElementById("map-cond-apt").style.display    = sources.includes("apt")    ? "" : "none";
-  document.getElementById("map-cond-cond").style.display   = sources.includes("cond")   ? "" : "none";
-  const dateEl = document.getElementById("mapVacantDate");
-  if(dateEl) dateEl.style.display = sources.includes("vacant") && M_VACANT_BASE_DATE ? "" : "none";
-}
-function mapSelectedSources(){
-  return [...document.querySelectorAll('#mapSourceGrid input:checked')].map(c => c.value);
-}
-
-// 소스 체크박스 변경 시 섹션 토글 (이벤트 위임)
-document.addEventListener("change", (e)=>{
-  if(e.target.closest('#mapSourceGrid')){
-    syncMapCondSections();
-  }
-});
-
-// ── Leaflet 맵 생성 ──
-function initMapLeaflet(){
-  const map = L.map("mapView", {
-    zoomControl:true,
-    attributionControl:false,
-    maxBounds: MAP_BOUNDS,            // 패닝을 동구 경계로 제한
-    maxBoundsViscosity: 0.9,          // 경계에서 부드럽게 멈춤
-    minZoom: 0,                       // 아래에서 동구 bounds 기반으로 재설정
-    maxZoom: 19,
-    // SVG 렌더러(기본값). Canvas(preferCanvas)는 대형 폴리곤(수만m² 대단지 아파트)의
-    // 내부를 Canvas에 그리지 않는 렌더링 한계가 있어 투명 → 클릭 안 됨(진단으로 확인).
-    // SVG는 대형 폴리곤도 정상 렌더 + onEachFeature 클릭 핸들러로 클릭 동작.
+let M_MAP = null;
+let spatialSearchPromise;
+function initMapTab(){
+  const panel = document.getElementById('map-sub-general');
+  spatialSearchPromise ||= import('./map-search-ui.js').then(({mountSpatialSearch}) => {
+    const search = mountSpatialSearch(panel, {
+      L, bounds:MAP_BOUNDS, center:MAP_CENTER, zoom:MAP_DEFAULT_ZOOM, addGeneralBasemap,
+      showDetail:showMapDetailCard, closeDetail:closeMapCard,
+    });
+    M_MAP = search.map;
+    bindMapCardEsc();
+    return search;
   });
-  M_MAP = map;
-  M_TILE.push(...addGeneralBasemap(map));
-  map.setView(MAP_CENTER, MAP_DEFAULT_ZOOM);
-
-  // 동구 전체가 화면에 딱 들어오는 줌 수준을 산출 → 이를 최대 축소 한계로 사용
-  // (fitZoom-1처럼 여유를 주면 광주 전체로 시야가 벌어지므로, 동구만 보이도록 fitZoom 자체를 minZoom으로)
-  const fitZoom = map.getBoundsZoom(MAP_BOUNDS, false);
-  map.setMinZoom(Math.max(0, Math.floor(fitZoom)));
-
-  // 전체화면 (지도 + 사이드패널을 모두 화면에 꽉 채움, CSS 가상 전체화면 모드)
-  if(L.control.fullscreen){
-    L.control.fullscreen({
-      position:"topleft",
-      title:"전체화면",
-      titleCancel:"전체화면 종료",
-      forceSeparateButton:true,
-      forcePseudoFullscreen:true,   // 브라우저 Fullscreen API 대신 CSS로 전체화면 (권한 프롬프트 없음, 항상 pseudo 경로)
-      fullscreenElement:document.querySelector(".map-layout")   // 사이드패널+지도를 모두 전체화면
-    }).addTo(map);
-    // 진입/종료 시 타일·줌 재계산 (클래스 토글은 플러그인이 leaflet-pseudo-fullscreen로 자동 처리)
-    map.on("enterFullscreen", ()=>setTimeout(()=>map.invalidateSize(), 60));
-    map.on("exitFullscreen",  ()=>setTimeout(()=>map.invalidateSize(), 60));
-  }
-
-  M_LAYER.vacant = L.featureGroup().addTo(map);
-  M_LAYER.apt    = L.featureGroup().addTo(map);
-  M_LAYER.cond   = L.featureGroup().addTo(map);
-
-  // 줌/이동 → 조건검색 뷰포트 폴리곤 갱신(디바운스)
-  map.on("moveend", ()=>{
-    clearTimeout(M_MOVE_TIMER);
-    M_MOVE_TIMER = setTimeout(()=>{
-      if(mapSelectedSources().includes("cond") && M_RESULTS.cond.length){
-        refreshCondViewport();
-      }
-    }, 350);
-  });
-
-  // 빈 곳 클릭 → 상세카드 닫기 (폴리곤/오버레이 클릭은 overlay-pane 안이므로 무시)
-  map.on("click", (e)=>{
-    const target = e.originalEvent?.target;
-    if(target && target.closest && target.closest('.leaflet-overlay-pane')) return;
-    closeMapCard();
+  spatialSearchPromise.then(({invalidate}) => requestAnimationFrame(invalidate)).catch(error => {
+    spatialSearchPromise = null;
+    document.getElementById('mapHint').textContent = '지도를 열지 못했습니다. 지도 탭을 다시 선택해 주세요.';
+    console.error('[general map]', error);
   });
 }
 
@@ -4807,426 +4569,11 @@ function addGeneralBasemap(map){
   ).addTo(map));
 }
 
-// ── 검색 실행 (사이드 패널 "조회" 버튼) ──
-async function runMapSearch(){
-  const runBtn = document.getElementById("mapRunBtn");
-  runBtn.disabled = true;
-  document.getElementById("mapHint").textContent = "지도 초기화 중…";
-
-  try{
-    // 탭 전환 직후 조회해도 레이어·행정동·정적 데이터가 준비된 뒤 검색한다.
-    await initMapTab();
-    const sources = mapSelectedSources();
-    if(!sources.length){
-      document.getElementById("mapHint").textContent = "소스를 1개 이상 선택하세요.";
-      return;
-    }
-    const hdong = document.getElementById("map-hdong").value;
-    const isAll = hdong === "__ALL__";
-    document.getElementById("mapHint").textContent = "";
-
-    // 선택 해제된 소스의 이전 결과를 초기화 (체크해제해도 잔류하지 않도록)
-    if(!sources.includes("vacant")) M_RESULTS.vacant = [];
-    if(!sources.includes("apt"))    M_RESULTS.apt = [];
-    if(!sources.includes("cond"))   M_RESULTS.cond = [];
-
-    if(sources.includes("vacant")) filterVacantForMap(isAll ? null : hdong);
-    if(sources.includes("apt"))    filterAptForMap(isAll ? null : hdong);
-    if(sources.includes("cond")){
-      await runCondForMap(isAll ? null : hdong);
-      if(!isAll) fitMapToBjdList(HJ?.hdong2bjd?.[hdong] || []);
-    }
-    await renderAllMapLayers();
-    renderMapResults();
-    renderMapLegend();
-    fitMapToResults();
-  }catch(e){
-    console.error("[runMapSearch]", e);
-    document.getElementById("mapHint").textContent = "오류: " + (e.message || e);
-  }finally{
-    runBtn.disabled = false;
-  }
-}
-
-// ── 빈집 필터링 (정적 vacant_geo) ──
-function filterVacantForMap(hdong){
-  const selGrade = M_MS.vgrade ? M_MS.vgrade.selected() : [];
-  M_RESULTS.vacant = M_DATA.vacant.filter(d => {
-    if(hdong && (d.hdong || d.dong) !== hdong) return false;
-    if(selGrade.length && !selGrade.includes(d.grade)) return false;
-    return true;
-  });
-}
-
-// ── 공동주택 필터링 (정적 apt_geo) ──
-function filterAptForMap(hdong){
-  const selKind = M_MS.hkind ? M_MS.hkind.selected() : [];
-  // 행정동 매칭: 법정동→행정동이 1:N(계림동 10900 등 10개 법정동)이라
-  // bjdongCd 단순 역매핑은 오답. PNU에서 번지 단위 13자리 키(bjd5+번4+지4)를 만들어
-  // HJ.jibun2hdong 으로 정확 매핑(공동주택 관리 탭의 hdongFromPnu 와 동일 방식).
-  // 폴백은 기존 bjd2hd(모호 가능).
-  let bjd2hd = null;
-  if(hdong && HJ){
-    bjd2hd = {};
-    for(const [hd, bjds] of Object.entries(HJ.hdong2bjd || {})){
-      for(const b of bjds) bjd2hd[b] = hd;
-    }
-  }
-  M_RESULTS.apt = M_DATA.apt.filter(d => {
-    if(bjd2hd){
-      const pnu = String(d.pnu || "");
-      let bHdong = "";
-      if(pnu.length >= 19){
-        const key = pnu.slice(5,10) + pnu.slice(11,15) + pnu.slice(15,19);
-        bHdong = (HJ.jibun2hdong || {})[key] || "";
-      }
-      if(!bHdong) bHdong = bjd2hd[pnu.slice(5,10)] || "";   // 폴백
-      if(bHdong !== hdong) return false;
-    }
-    if(selKind.length && !selKind.includes(d.kind)) return false;
-    return true;
-  });
-}
-
-// ── 건축물 조건검색 (live API) → 결과 건물의 parcel key 수집 ──
-async function runCondForMap(hdong){
-  const searchId = ++M_COND_SEARCH_ID;
-  clearTimeout(M_MOVE_TIMER);
-  M_MOVE_TIMER = null;
-  document.getElementById("mapHint").textContent = "건축물 조건검색 중…";
-  showMapLoading(false); // 이전 조회의 지연된 뷰포트 로딩 상태 초기화
-  COND_PNU_CACHE.clear();
-  M_LAYER.cond.clearLayers();
-
-  if(!HJ) await loadHaengjeong();
-  const bjdList = hdong ? (HJ.hdong2bjd[hdong] || []) : ALL_BJD;
-  if(!bjdList.length){
-    if(searchId === M_COND_SEARCH_ID) M_RESULTS.cond = [];
-    return;
-  }
-
-  const selPurps = M_MS.purps ? M_MS.purps.selected() : [];
-  const selStrct = M_MS.strct ? M_MS.strct.selected() : [];
-  // 법정동이 여러 행정동에 걸치면 법정동 단위 조회만으로는 다른 동이 섞인다.
-  // 번지 매핑을 우선하고, 매핑이 없는 경우에는 단일 행정동에만 속한 법정동만 폴백한다.
-  const uniqueBjdHdong = new Map();
-  if(hdong){
-    for(const [name, bjds] of Object.entries(HJ.hdong2bjd || {})){
-      for(const bjd of bjds){
-        if(uniqueBjdHdong.has(bjd)) uniqueBjdHdong.set(bjd, "");
-        else uniqueBjdHdong.set(bjd, name);
-      }
-    }
-  }
-
-  // 동 단위로 표제부 페이지 조회(runPool 재사용) → 용도/구조 필터 → pnu 수집
-  const MAX_PAGES = 100;   // ~100건/페이지 → 동당 최대 1만건 (산수동 5697건 커버)
-  // 1페이지로 totalCount 파악
-  const p1 = await runPool(bjdList, async (bjd)=>{
-    const { titles, totalCount, error } = await fetchDongPage(bjd, 1);
-    return { bjd, titles, totalCount, error };
-  }, 5);
-  const more = [];
-  const all = [];
-  let failedPages = 0;
-  for(const r of p1){
-    if(r?.error || !Array.isArray(r?.titles)){ failedPages++; continue; }
-    all.push(...r.titles);
-    // 1페이지가 비면 실측 페이지 크기가 없다. pageSize=1 로 떨어져 동당 MAX_PAGES 만큼
-    // 헛요청이 나가면 상류 초당 요청 한도를 다시 쳐서 남은 조회까지 실패한다.
-    const pageSize = r.titles.length;
-    if(pageSize && r.totalCount > pageSize){
-      const pages = Math.min(Math.ceil(r.totalCount / pageSize), MAX_PAGES);
-      for(let pg = 2; pg <= pages; pg++) more.push({ bjd: r.bjd, pg });
-    }
-  }
-  // 잔여 페이지 병렬 조회
-  if(more.length){
-    const got = await runPool(more, async (t)=>{
-      const { titles, totalCount, error } = await fetchDongPage(t.bjd, t.pg);
-      return { titles, totalCount, error };
-    }, 5);
-    for(const r of got){
-      if(r?.error || !Array.isArray(r?.titles)){ failedPages++; continue; }
-      all.push(...r.titles);
-    }
-  }
-
-  // 필터 + pnu 수집 (중복 pnu 제거)
-  // 같은 필지에 주건축물+부속건축물 등 여러 표제부 행이 있을 수 있다(동구 전체 필지의 ~45%).
-  // 응답 순서에 의존해 첫 행을 취하면 용도 공백인 부속건축물이 남을 수 있으므로
-  // pickMainTitle(주건축물 > 용도 있는 행)로 대표 행을 선택한다.
-  const groups = new Map();
-  for(const t of all){
-    if(hdong){
-      const bjd = String(t.bjdongCd || "").padStart(5, "0");
-      const bun = String(t.bun || "").padStart(4, "0");
-      const ji  = String(t.ji || "").padStart(4, "0");
-      const key = bjd + bun + ji;
-      const bHdong = (HJ.jibun2hdong || {})[key] || uniqueBjdHdong.get(bjd) || "";
-      if(bHdong !== hdong) continue;
-    }
-    if(!matchCat(t.mainPurpsCdNm, selPurps, PURPS_OPTS)) continue;
-    if(!matchCat(t.strctCdNm, selStrct, STRCT_OPTS)) continue;
-    const bun = String(t.bun || "").padStart(4,"0");
-    const ji  = String(t.ji || "").padStart(4,"0");
-    if(!bun || !ji) continue;
-    const pnu = toPNU({ sigunguCd:SIGUNGU, bjdongCd:t.bjdongCd, platGbCd:t.platGbCd || "0", bun, ji });
-    if(COND_PNU_BLACKLIST.has(pnu)) continue;   // 블랙리스트 PNU는 결과 자체에서 제외
-    const arr = groups.get(pnu);
-    if(arr) arr.push(t); else groups.set(pnu, [t]);
-  }
-  if(searchId !== M_COND_SEARCH_ID) return;
-  M_RESULTS.cond = [...groups.entries()].map(([pnu, arr]) => {
-    const t = pickMainTitle(arr) || {};
-    return {
-    pnu,
-    bjdongCd: t.bjdongCd || pnu.slice(5,10),
-    dongNm: String(t.dongNm || "").trim(),
-    bldNm: String(t.bldNm || "").trim(),
-    mainPurps: String(t.mainPurpsCdNm || "").trim(),
-    strct: String(t.strctCdNm || "").trim(),
-    grndFlr: t.grndFlrCnt || "",
-    ugrndFlr: t.ugrndFlrCnt || "",
-    useAprDay: t.useAprDay || "",
-    platPlc: t.newPlatPlc || t.platPlc || "",
-    };
-  });
-  const failedHint = failedPages ? ` · API ${failedPages}페이지 조회 실패` : "";
-  document.getElementById("mapHint").textContent = `건축물 조건검색: ${M_RESULTS.cond.length}건${failedHint}`;
-}
-
-
-
-// ── 뷰포트 내 조건검색 폴리곤 갱신 ──
-async function refreshCondViewport(searchId = M_COND_SEARCH_ID){
-  if(!M_MAP) return;
-  const bounds = M_MAP.getBounds();
-  // 미수집 PNU는 좌표가 없어 뷰포트 판별이 불가. 법정동 경계(M_BJD_BOUNDS)로 뷰포트와
-  // 교차하는 법정동만 골라, 그 법정동에 속한 미수집 PNU만 조회 대상으로 좁힌다.
-  // 이렇게 해야 단독주택 9148건처럼 밀집한 결과도 줌인하면 해당 영역만 표시된다.
-  const bjdInView = bjdIntersectingBounds(bounds);
-  const inView = M_RESULTS.cond.filter(it => {
-    const g = COND_PNU_CACHE.get(it.pnu);
-    if(g) return geoIntersectsBounds(g, bounds);   // 캐시됨 → 정확히 뷰포트 판별
-    if(bjdInView){
-      // 미수집 → 소속 법정동이 뷰포트와 교차하는지로 대략 판별
-      return bjdInView.has(String(it.bjdongCd || "").slice(0,5));
-    }
-    return true;   // 법정동 경계 미로드 → 폴백(전부 후보)
-  });
-  // 미수집 PNU만 추출 (블랙리스트 PNU 제외)
-  let need = inView.filter(it => !COND_PNU_CACHE.has(it.pnu) && !COND_PNU_BLACKLIST.has(it.pnu)).map(it => it.pnu);
-  const overflow = need.length > COND_MAX_VIEWPORT;
-  if(overflow){
-    // 상한 초과해도 전부 스킵하면 빈 화면이 되어 줌인해도 안 보이는 악순환이 발생.
-    // 상한만큼은 먼저 조회해 표시하고, 남은 건은 줌인 안내.
-    need = need.slice(0, COND_MAX_VIEWPORT);
-  }
-  if(need.length === 0){
-    if(searchId !== M_COND_SEARCH_ID) return;
-    document.getElementById("mapHint").textContent = overflow
-      ? `표시할 건물이 너무 많습니다. 지도를 확대(줄인)하세요.`
-      : "";
-    redrawCondLayer();
-    return;
-  }
-  showMapLoading(true);
-  const feats = await parcelsFromPNUs(need);
-  if(searchId !== M_COND_SEARCH_ID) return;
-  for(const f of feats){
-    if(f.properties?.pnu) COND_PNU_CACHE.set(f.properties.pnu, f.geometry);
-  }
-  redrawCondLayer();
-  showMapLoading(false);
-  document.getElementById("mapHint").textContent = overflow
-    ? `결과가 많아 ${COND_MAX_VIEWPORT}건까지 표시. 더 보려면 지도를 확대(줌인)하세요.`
-    : "";
-}
-
-// 뷰포트와 교차하는 법정동코드(5자리) 집합 반환. M_BJD_BOUNDS 미로드 시 null.
-function bjdIntersectingBounds(leafletBounds){
-  if(!M_BJD_BOUNDS) return null;
-  const result = new Set();
-  for(const [bjd, info] of Object.entries(M_BJD_BOUNDS)){
-    const b = info?.b;
-    if(!b || b.length < 4) continue;
-    // [minX, minY, maxX, maxY] → Leaflet latLngBounds 와 교차 판정
-    const bjdB = L.latLngBounds([b[1], b[0]], [b[3], b[2]]);  // [minLat,minLng],[maxLat,maxLng]
-    if(leafletBounds.intersects(bjdB)) result.add(bjd);
-  }
-  return result;
-}
-
-// 행정동 선택 변경 시 이전 조회 화면이 다른 법정동에 남아 있어도
-// 새 결과의 법정동 범위를 먼저 화면에 맞춘다.
-function fitMapToBjdList(bjdList){
-  if(!M_MAP || !M_BJD_BOUNDS || !bjdList?.length) return;
-  let bounds = null;
-  for(const bjd of bjdList){
-    const b = M_BJD_BOUNDS[bjd]?.b;
-    if(!b || b.length < 4) continue;
-    const next = L.latLngBounds([b[1], b[0]], [b[3], b[2]]);
-    if(bounds) bounds.extend(next); else bounds = next;
-  }
-  if(!bounds?.isValid()) return;
-  try{ M_MAP.fitBounds(bounds, { padding:[30,30], maxZoom:17 }); }catch(e){}
-}
-
-// GeoJSON geometry가 Leaflet bounds와 교차하는지 (대략)
-function geoIntersectsBounds(geom, bounds){
-  try{
-    const b = L.geoJSON(geom).getBounds();
-    return b.isValid() && bounds.intersects(b);
-  }catch(e){ return false; }
-}
-
-// 조건검색 레이어 다시 그리기 (캐시된 geometry 중 뷰포트 내만)
-function redrawCondLayer(){
-  if(!M_MAP) return;
-  M_LAYER.cond.clearLayers();
-  const bounds = M_MAP.getBounds();
-  const polys = [];
-  for(const it of M_RESULTS.cond){
-    if(COND_PNU_BLACKLIST.has(it.pnu)) continue;   // 표시 제외 PNU
-    const g = COND_PNU_CACHE.get(it.pnu);
-    if(!g) continue;
-    if(!geoIntersectsBounds(g, bounds)) continue;
-    polys.push(makeMapPolygon(g, "cond", it.pnu, it));
-  }
-  if(polys.length){
-    for(const p of polys) p.addTo(M_LAYER.cond);
-  }
-}
-
-// ── 레이어 렌더 (전체) ──
-async function renderAllMapLayers(){
-  // 빈집
-  M_LAYER.vacant.clearLayers();
-  for(const d of M_RESULTS.vacant){
-    const p = makeMapPolygon(d.geometry, "vacant", d.pnu || (d.jibun||""), d);
-    p.addTo(M_LAYER.vacant);
-  }
-  // 공동주택
-  M_LAYER.apt.clearLayers();
-  for(const d of M_RESULTS.apt){
-    const p = makeMapPolygon(d.geometry, "apt", d.pnu, d);
-    p.addTo(M_LAYER.apt);
-  }
-  // 조건검색은 redrawCondViewport 에서 처리(뷰포트 기반)
-  M_LAYER.cond.clearLayers();
-  if(mapSelectedSources().includes("cond") && M_RESULTS.cond.length){
-    await refreshCondViewport();
-  }
-}
-
-// 폴리곤 1개 생성 + 스타일 + 클릭 핸들러
-// geometry가 Point(신축 단지 등 폴리곤 미반영)면 좌표 중심의 미터 단위 고정 반경
-// 원 폴리곤(L.circle)으로 표시. 일반 폴리곤과 동일한 클릭/강조 동작.
-function makeMapPolygon(geometry, source, id, data){
-  const color = mapColor(source, source === "vacant" ? data.grade : (source === "apt" ? data.kind : null));
-  const isPoint = geometry?.type === "Point";
-  let layer;
-  if(isPoint){
-    const [lng, lat] = geometry.coordinates;
-    // 세대수 기반 대략적 대지 반경(미터) — 폴리곤 미반영 단지의 가시성 확보용.
-    // 815세대 약 60m(교대역 모아엘가 기준). 하한/상한으로 과소/과대 방지.
-    const hhld = Number(data.hhld) || 0;
-    const radius = Math.max(35, Math.min(85, 26 + Math.sqrt(hhld) * 1.2));
-    layer = L.circle([lat, lng], {
-      radius,                            // 미터 단위(줌에 따라 실제 크기 유지)
-      color, weight: 2, fillColor: color, fillOpacity: 0.35,
-    });
-  }else{
-    // L.geoJSON에 click 핸들러를 건다. FeatureGroup 레벨 이벤트로 자식 path의
-    // click이 버블업되어 동작 — Polygon/MultiPolygon 모두 정상.
-    // 주의: onEachFeature 는 Feature({type:"Feature",...}) 객체에만 호출되는데,
-    // 우리 geometry는 순수 geometry 객체({type:"Polygon",coordinates:...})라
-    // onEachFeature 콜백이 아예 안 불려 클릭 핸들러가 등록되지 않는 함정이 있음.
-    // 따라서 layer.on("click") 방식을 유지한다.
-    layer = L.geoJSON(geometry, {
-      style: { color, weight: 2, fillColor: color, fillOpacity: 0.35, fill: true, interactive: true },
-    });
-  }
-  // 공통 click 핸들러 — Point(L.circle)와 폴리곤(L.geoJSON FeatureGroup) 모두에 적용.
-  // FeatureGroup은 자식 path의 click이 버블업되어 동작.
-  layer.on("click", (e)=>{
-    if(e.originalEvent) e.originalEvent.stopPropagation();
-    showMapDetailCard(source, data);
-    highlightMapPolygon(layer, source);
-  });
-  layer._mId = id; layer._mSource = source; layer._mIsPoint = isPoint;
-  return layer;
-}
-
-let M_HIGHLIGHT = null;
-function highlightMapPolygon(layer, source){
-  if(M_HIGHLIGHT && M_HIGHLIGHT !== layer){
-    try{ M_HIGHLIGHT.setStyle({ weight:2, fillOpacity:0.35 }); }catch(e){}
-  }
-  try{ layer.setStyle({ weight:4, fillOpacity:0.6 }); layer.bringToFront(); }catch(e){}
-  M_HIGHLIGHT = layer;
-}
-
-// ── 결과목록 (사이드 패널 하단) ──
-function renderMapResults(){
-  const wrap = document.getElementById("mapResultsWrap");
-  const list = document.getElementById("mapResultsList");
-  const sources = mapSelectedSources();
-  const all = [];
-  if(sources.includes("vacant")) for(const d of M_RESULTS.vacant) all.push({ src:"vacant", d });
-  if(sources.includes("apt"))    for(const d of M_RESULTS.apt)    all.push({ src:"apt", d });
-  if(sources.includes("cond"))   for(const d of M_RESULTS.cond)   all.push({ src:"cond", d });
-
-  document.getElementById("mapResultCount").textContent = all.length.toLocaleString("ko-KR");
-  if(!all.length){ wrap.style.display = "none"; return; }
-  wrap.style.display = "";
-  // 너무 많으면 일부만 렌더
-  const MAX_SHOW = 300;
-  const shown = all.slice(0, MAX_SHOW);
-  const frag = document.createDocumentFragment();
-  for(const { src, d } of shown){
-    const row = document.createElement("div");
-    row.className = "map-result-row";
-    const color = mapColor(src, src === "vacant" ? d.grade : (src === "apt" ? d.kind : null));
-    let label = "";
-    let sub = "";
-    if(src === "vacant"){ label = `빈집 ${d.grade||""} · ${d.kind||""}`; sub = formatJibun(d.jibun) || d.doro || ""; }
-    else if(src === "apt"){ label = d.complexNm || "공동주택"; sub = `${d.kind||""} · ${shortAddr(d.addr || d.adres || d.doroAddr) || stripJibunLandSuffix(d.jibun) || ""}`; }
-    else { label = d.bldNm || "건축물"; sub = `${d.mainPurps||""} · ${d.dongNm||""}`; }
-    row.innerHTML = `<span class="mr-dot" style="background:${color}"></span>
-      <span class="mr-text"><b>${esc(label)}</b><span>${esc(sub)}</span></span>`;
-    row.onclick = ()=>{ focusMapResult(src, d); };
-    frag.appendChild(row);
-  }
-  list.innerHTML = "";
-  list.appendChild(frag);
-  if(all.length > MAX_SHOW){
-    const more = document.createElement("div");
-    more.className = "map-result-more";
-    more.textContent = `외 ${all.length - MAX_SHOW}건 (지도에서 확인)`;
-    list.appendChild(more);
-  }
-}
-
-// 결과목록 클릭 → 해당 폴리곤으로 이동 + 상세카드
-function focusMapResult(src, d){
-  let geom = d.geometry;
-  if(src === "cond"){ geom = COND_PNU_CACHE.get(d.pnu); }
-  if(geom && M_MAP){
-    try{
-      const b = L.geoJSON(geom).getBounds();
-      if(b.isValid()) M_MAP.fitBounds(b, { padding:[40,40], maxZoom:18 });
-    }catch(e){}
-  }
-  showMapDetailCard(src, d);
-}
-
 // ── 상세카드 ──
 function showMapDetailCard(source, data){
   const card = document.getElementById("mapCard");
   let html = `<div class="mc-head"><span class="mc-src mc-src-${source}">${sourceLabel(source)}</span>
-    <button class="mc-close" onclick="closeMapCard()">✕</button></div>`;
+    <button class="mc-close" type="button" aria-label="지도 상세 닫기" onclick="closeMapCard()">✕</button></div>`;
   if(source === "vacant"){
     html += renderVacantCard(data);
   }else if(source === "apt"){
@@ -5334,77 +4681,10 @@ function renderCondCard(d){
     <table class="mc-tbl">
       <tr><th>용도</th><td>${esc(d.mainPurps || "—")}</td></tr>
       <tr><th>구조</th><td>${esc(d.strct || "—")}</td></tr>
-      <tr><th>층수</th><td>지하 ${d.ugrndFlr||0} / 지상 ${d.grndFlr||0}</td></tr>
+      <tr><th>층수</th><td>지하 ${d.ugrndFlr ?? '—'} / 지상 ${d.grndFlr ?? '—'}</td></tr>
       <tr><th>사용승인일</th><td>${esc(formatDate(d.useAprDay))}</td></tr>
+      <tr><th>연면적</th><td>${d.area == null ? '—' : Number(d.area).toLocaleString('ko-KR') + '㎡'}</td></tr>
     </table>`;
-}
-
-// ── 범례 ──
-function renderMapLegend(){
-  const el = document.getElementById("mapLegend");
-  const sources = mapSelectedSources();
-  const items = [];
-  if(sources.includes("vacant")){
-    items.push(`<div class="ml-group"><b>빈집 등급</b></div>`);
-    for(const g of ["1등급","2등급","3등급","4등급"]){
-      items.push(`<div class="ml-row"><span class="ml-sw" style="background:${mapColor("vacant",g)}"></span>${g}</div>`);
-    }
-  }
-  if(sources.includes("apt")){
-    items.push(`<div class="ml-group"><b>공동주택 종류</b></div>`);
-    for(const k of ["아파트","연립","다세대","오피스텔","도시형생활주택"]){
-      items.push(`<div class="ml-row"><span class="ml-sw" style="background:${mapColor("apt",k)}"></span>${k}</div>`);
-    }
-  }
-  if(sources.includes("cond")){
-    items.push(`<div class="ml-group"><b>건축물 조건검색</b></div>`);
-    items.push(`<div class="ml-row"><span class="ml-sw" style="background:${mapColor("cond",null)}"></span>검색 일치</div>`);
-  }
-  el.innerHTML = items.join("");
-}
-
-// 결과 전체 영역으로 줌 맞춤
-function fitMapToResults(){
-  if(!M_MAP) return;
-  const sources = mapSelectedSources();
-  const geoms = [];
-  if(sources.includes("vacant")) for(const d of M_RESULTS.vacant) if(d.geometry) geoms.push(d.geometry);
-  if(sources.includes("apt"))    for(const d of M_RESULTS.apt)    if(d.geometry) geoms.push(d.geometry);
-  if(sources.includes("cond")){
-    for(const it of M_RESULTS.cond){
-      const g = COND_PNU_CACHE.get(it.pnu);
-      if(g) geoms.push(g);
-    }
-  }
-  if(!geoms.length) return;
-  try{
-    const group = L.featureGroup(geoms.map(g => L.geoJSON(g)));
-    const b = group.getBounds();
-    if(!b.isValid()) return;
-    // 결과 전체가 들어오는 줌을 먼저 계산 → MAP_SEARCH_ZOOM_FLOOR보다 더 축소될 것 같으면
-    // floor로 끌어올려 조회 후에도 줌이 일정 수준 이하로 내려가지 않게 함.
-    const targetZoom = M_MAP.getBoundsZoom(b, false, [30,30]);
-    if(targetZoom < MAP_SEARCH_ZOOM_FLOOR){
-      const c = b.getCenter();
-      M_MAP.setView(c, MAP_SEARCH_ZOOM_FLOOR);
-    }else{
-      M_MAP.fitBounds(b, { padding:[30,30], maxZoom:19 });
-    }
-  }catch(e){}
-}
-
-function showMapLoading(on){
-  document.getElementById("mapLoading").style.display = on ? "" : "none";
-}
-
-function clearMapSelection(){
-  // 결과 초기화 + 레이어 비움
-  M_RESULTS = { vacant:[], apt:[], cond:[] };
-  COND_PNU_CACHE.clear();
-  for(const k of Object.keys(M_LAYER)){ if(M_LAYER[k]) M_LAYER[k].clearLayers(); }
-  document.getElementById("mapResultsWrap").style.display = "none";
-  document.getElementById("mapHint").textContent = "";
-  closeMapCard();
 }
 
 /* ============================================================

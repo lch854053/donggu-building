@@ -554,14 +554,70 @@
   /* ============================================================
      지도 탭
      ============================================================ */
-  .map-layout{display:flex;gap:14px;align-items:stretch;height:calc(100vh - 220px);min-height:520px}
-  .map-side{
-    flex:0 0 300px;max-width:300px;display:flex;flex-direction:column;gap:10px;
-    background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;
-    overflow:hidden;
-  }
-  .map-canvas{flex:1 1 auto;position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#1a2a3a}
+  .spatial-title{margin:0 0 12px;font-size:clamp(20px,3vw,27px);letter-spacing:-.025em}
+  .spatial-workspace{display:grid;grid-template-columns:minmax(300px, .9fr) minmax(0,1.65fr);gap:clamp(10px,2vw,20px);align-items:start}
+  .spatial-tools,.spatial-output{display:grid;gap:12px;min-width:0}
+  .spatial-panel,.spatial-map-frame{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,2vw,19px)}
+  .spatial-section{border:0;min-inline-size:0;padding:0;margin:0}
+  .spatial-section + .spatial-section{border-top:1px solid var(--line);margin-top:13px;padding-top:8px}
+  .spatial-section legend{float:left;width:100%;padding:0;margin-bottom:7px;font-size:15px;font-weight:700}
+  .spatial-section legend + *{clear:both}
+  .spatial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;margin-top:7px}
+  .spatial-workspace [hidden]{display:none}
+  .spatial-field{display:grid;gap:4px;min-width:0;color:var(--ink-soft);font-size:12px;font-weight:600;word-break:keep-all}
+  .spatial-field :is(select,input){width:100%;min-width:0;min-height:42px;padding:5px 10px;color:var(--ink);background:#fff;border:1px solid var(--line-2);border-radius:22px;font:inherit;font-size:13px;font-weight:500}
+  .spatial-sources,.spatial-modes{display:flex;gap:2px 12px;flex-wrap:wrap}
+  .spatial-sources label,.spatial-modes label{display:flex;align-items:center;gap:5px;cursor:pointer;min-height:34px;font-size:13px;white-space:nowrap}
+  .spatial-sources input,.spatial-modes input{accent-color:var(--accent-deep);margin:0;width:16px;height:16px;cursor:pointer}
+  .spatial-sources input{appearance:none;display:grid;place-content:center;border:1px solid var(--line-2);border-radius:50%;background:#fff}
+  .spatial-sources input:checked{border-color:var(--accent-deep);background:var(--accent-deep)}
+  .spatial-sources input:checked::before{content:"";width:7px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-1px) rotate(-45deg)}
+  .spatial-modes label:has(input:disabled){color:var(--ink-soft);cursor:default}
+  .spatial-workspace details summary{cursor:pointer;color:var(--ink-soft);font-size:13px;font-weight:600;min-height:38px;align-content:center}
+  #map-search-advanced{margin-top:4px}
+  #map-search-advanced > label{margin-top:6px}
+  .spatial-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:11px}
+  .spatial-actions .run{justify-content:center;min-height:43px;padding:5px;font-size:12px;border-radius:22px}
+  .spatial-quiet{border:1px solid var(--line-2);border-radius:22px;background:#fff;color:var(--ink);min-height:38px;padding:5px 10px;font:600 12px var(--sans);cursor:pointer}
+  .spatial-quiet:disabled{opacity:.5;cursor:default}
+  .spatial-quiet:not(:disabled):hover,.spatial-preset:hover,.spatial-row:hover{border-color:var(--accent);background:var(--none-bg)}
+  .spatial-workspace :is(button,input,select,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .spatial-note{color:var(--ink-soft);font-size:12px;word-break:keep-all;overflow-wrap:anywhere}
+  #mapHint{margin-top:6px}#mapHint:empty{display:none}
+  .spatial-panel h3{font-size:17px;margin-bottom:5px}
+  .spatial-quick{background:#f7f9fa}
+  #map-search-presets{display:grid;gap:4px}
+  .spatial-preset,.spatial-row{display:flex;align-items:center;text-align:left;padding:7px 9px;gap:9px;width:100%;min-height:42px;border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;color:var(--ink);cursor:pointer}
+  .spatial-preset[aria-pressed="true"]{background:var(--none-bg);border-color:var(--accent)}
+  .spatial-preset svg{width:21px;flex:none;fill:none;stroke:var(--accent-deep);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .spatial-preset :is(b,small),.spatial-row span{display:block;overflow-wrap:anywhere}
+  .spatial-preset b,.spatial-row b{font-size:13px}.spatial-preset small,.spatial-row span{font-size:11px;color:var(--ink-soft)}
+  .spatial-map-frame{display:flex;flex-direction:column;gap:9px;padding:8px;scroll-margin-top:12px}
+  .map-canvas{position:relative;min-height:390px;height:clamp(390px,53vh,620px);border-radius:8px;overflow:hidden;background:#e4e9e4}
+  .spatial-map-frame .leaflet-container{background:#e4e9e4}
   .map-view{position:absolute;inset:0}
+  .spatial-map-meta{display:grid;gap:3px;padding:0 6px 4px}
+  .spatial-map-meta strong{font-size:13px}
+  .spatial-legend{display:flex;flex-wrap:wrap;gap:3px 10px;list-style:none;padding:0;margin:0;color:var(--ink-soft);font-size:11px}
+  .spatial-legend li{display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .spatial-legend i{display:inline-block;width:9px;height:9px;border:1px solid rgba(0,0,0,.18);border-radius:2px}
+  .spatial-results h4{font-size:14px}
+  .spatial-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 2px}
+  .spatial-metrics div{background:#f3f6f8;border-radius:7px;padding:7px 9px}
+  .spatial-metrics dt{font-size:12px;color:var(--ink-soft)}
+  .spatial-metrics dd{margin:0;font-size:clamp(19px,3vw,25px);font-weight:700;letter-spacing:-.025em}
+  .spatial-metrics small{display:block;font-size:10px;letter-spacing:0;color:var(--ink-soft);font-weight:500}
+  #map-search-distribution,#map-search-list,#map-search-source{border-top:1px solid var(--line);padding-top:8px;margin-top:10px}
+  .spatial-bars{display:grid;gap:6px;list-style:none;margin:6px 0;padding:0}
+  .spatial-bars li{display:grid;grid-template-columns:minmax(76px,1fr) minmax(28px,2fr) minmax(36px,auto);align-items:center;gap:7px;font-size:12px;overflow-wrap:anywhere}
+  .spatial-bars li b{text-align:right;white-space:nowrap}
+  .spatial-bar-track{display:block;background:#e7edf1;border-radius:4px;height:9px}
+  .spatial-bar-track i{display:block;height:100%;min-width:2px;border-radius:4px;background:#587fac}
+  .spatial-row{display:grid;gap:1px;border-color:var(--line);margin-bottom:4px}
+  .spatial-pager{display:flex;justify-content:center;align-items:center;gap:9px;margin-top:8px;font-size:12px}
+  .spatial-popup{display:grid;gap:5px;max-height:220px;overflow:auto;padding:3px}
+  .spatial-map-frame.leaflet-pseudo-fullscreen{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border-radius:0}
+  .spatial-map-frame.leaflet-pseudo-fullscreen .map-canvas{flex:1;min-height:0;height:auto}
 
   /* Figure-Ground 테마지도 */
   .fg-layout{display:flex;gap:18px;align-items:center;min-height:calc(100vh - 250px);padding:18px;background:#e9e7e1;border:1px solid #d6d3ca;border-radius:12px;overflow:hidden}
@@ -627,61 +683,6 @@
   .fg-status{position:absolute;z-index:500;left:50%;bottom:12%;transform:translateX(-50%) translateY(6px);background:rgba(53,56,58,.88);color:#f3f1eb;border-radius:18px;padding:7px 13px;font-size:10px;white-space:nowrap;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
   .fg-status.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-  /* 사이드 패널 섹션 */
-  .ms-section{padding-bottom:10px;border-bottom:1px solid var(--line)}
-  .ms-section:last-child{border-bottom:none}
-  .ms-label{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;letter-spacing:.02em}
-  .map-source-grid{display:flex;flex-direction:column;gap:6px}
-  .ms-chk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;color:var(--ink)}
-  .ms-chk input{margin:0}
-  .ms-dot{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
-  .ms-dot-vacant{background:#a4322f}
-  .ms-dot-apt{background:#2563eb}
-  .ms-dot-cond{background:#16a34a}
-  .ms-section .field{margin-bottom:0}
-  .ms-section .field label{font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:4px;display:block}
-  .ms-section select{width:100%;font-size:13px;padding:7px 8px;border:1px solid var(--line-2);border-radius:6px;background:#fff}
-  .map-data-date{font-family:var(--mono);font-size:10px;color:var(--mute);padding:0 2px 2px}
-
-  /* 사이드 패널 버튼 영역 */
-  .map-side .controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .map-side .controls .run{font-size:13px;padding:8px 14px}
-  .map-side .controls .cond-hint{font-size:11px;color:var(--mute);flex:1 1 100%}
-
-  /* 결과목록 */
-  .map-results{flex:1 1 auto;overflow:hidden;display:flex;flex-direction:column;border-bottom:none}
-  .map-results-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-soft);margin-bottom:6px}
-  .map-results-head b{color:var(--accent)}
-  .ghost-sm{font-size:11px;padding:3px 8px;border:1px solid var(--line-2);background:#fff;border-radius:5px;cursor:pointer;color:var(--ink-soft)}
-  .ghost-sm:hover{background:var(--paper-2)}
-  .map-results-list{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
-  .map-result-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#fff;transition:background .12s}
-  .map-result-row:hover{background:var(--paper-2)}
-  .mr-dot{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
-  .mr-text{display:flex;flex-direction:column;min-width:0;flex:1}
-  .mr-text b{font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mr-text span{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .map-result-more{font-size:11px;color:var(--mute);text-align:center;padding:6px}
-
-  /* 범례 */
-  .map-legend{
-    position:absolute;left:12px;bottom:12px;z-index:500;
-    background:rgba(255,253,248,.94);border:1px solid var(--line);border-radius:8px;
-    padding:10px 12px;font-size:11px;color:var(--ink);max-height:60vh;overflow-y:auto;
-    box-shadow:0 2px 8px rgba(0,0,0,.15);
-  }
-  .ml-group{font-weight:700;color:var(--ink-soft);margin:6px 0 3px;font-size:10px;letter-spacing:.04em;text-transform:uppercase}
-  .ml-group:first-child{margin-top:0}
-  .ml-row{display:flex;align-items:center;gap:6px;margin:2px 0}
-  .ml-sw{display:inline-block;width:12px;height:12px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.15)}
-
-  /* 로딩 인디케이터 */
-  .map-loading{
-    position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:600;
-    background:rgba(29,94,140,.95);color:#fff;padding:7px 16px;border-radius:20px;font-size:12px;font-weight:600;
-    box-shadow:0 2px 8px rgba(0,0,0,.2);
-  }
-
   /* 상세카드 (폴리곤 클릭) */
   .map-card{
     position:absolute;top:12px;right:12px;z-index:700;
@@ -700,7 +701,7 @@
   .mc-title{font-size:15px;font-weight:700;color:var(--ink);padding:12px 14px 2px;line-height:1.3;overflow-wrap:anywhere}
   .mc-addr{font-size:12px;color:var(--ink-soft);padding:0 14px 8px;line-height:1.4;overflow-wrap:anywhere}
   .mc-sub{font-size:11px;color:var(--mute);padding:0 14px 4px;overflow-wrap:anywhere}
-  .mc-tbl{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;padding:0 8px 10px}
+  .mc-tbl{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;padding:0 8px 10px}
   .mc-tbl th{font-weight:600;color:var(--ink-soft);text-align:left;padding:4px 6px;width:90px;vertical-align:top}
   .mc-tbl td{color:var(--ink);padding:4px 6px;min-width:0;overflow-wrap:anywhere;word-break:break-word}
   .mc-tbl-sub{padding-bottom:0}
@@ -723,19 +724,13 @@
     background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23211e1e%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%203v3a2%202%200%200%201-2%202H3m18%200h-3a2%202%200%200%201-2-2V3M3%2016h3a2%202%200%200%201%202%202v3M21%2016h-3a2%202%200%200%201-2-2v-3%22%2F%3E%3C%2Fsvg%3E") !important;
   }
 
-  /* 전체화면 (지도 + 사이드패널 모두 화면에 꽉 채움) — 플러그인이 .map-layout에 leaflet-pseudo-fullscreen 클래스 토글 */
-  .map-layout.leaflet-pseudo-fullscreen{
-    position:fixed;inset:0;z-index:9999;height:100vh;width:100vw;gap:14px;
-    border-radius:0;background:var(--card);
+  @media(max-width:720px){
+    .spatial-workspace{grid-template-columns:minmax(0,1fr)}
+    .spatial-tools,.spatial-output{display:contents}
+    .spatial-map-frame{order:1}.spatial-quick{order:2}.spatial-results{order:3}
+    .map-canvas{min-height:315px;height:50vh}
   }
-  .map-layout.leaflet-pseudo-fullscreen .map-canvas{border-radius:0}
-  .map-layout.leaflet-pseudo-fullscreen .map-side{border-radius:0}
-
-  /* 반응형: 좁은 화면에서는 사이드 패널을 상단으로 */
   @media(max-width:820px){
-    .map-layout{flex-direction:column;height:auto;min-height:auto}
-    .map-side{flex:none;max-width:none;width:100%;max-height:260px}
-    .map-canvas{height:60vh;min-height:380px;flex:none}
     .map-card{width:calc(100% - 24px);right:12px;left:12px}
     .fg-layout{flex-direction:column;align-items:stretch;padding:14px;min-height:auto}
     .fg-side{flex:none;padding:10px 8px 0}

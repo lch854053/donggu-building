@@ -35,8 +35,8 @@ jobs:
         env:
           REB_API_KEY: ${{ secrets.REB_API_KEY }}
 
-      - name: Update building-register floor area by administrative district
-        continue-on-error: true  # Keep the last complete area publication if the source fails.
+      - name: Update building-register floor area and spatial search
+        continue-on-error: true  # Keep the last complete publications if the source fails.
         timeout-minutes: 5
         run: node scripts/update-dong-profile-floor-area.mjs
         env:
@@ -64,13 +64,14 @@ jobs:
             echo "::error::reb_stats_donggu.json이 비어 있거나 토지 통계가 포함되어 있습니다. 커밋 중단."
             exit 1
           fi
+          node --test test/map-search.test.js
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if [ -n "$(git status --porcelain)" ]; then
-            git add stats_donggu.json sgis_stats_donggu.json reb_stats_donggu.json data/dong-profile-floor-area.json
+            git add stats_donggu.json sgis_stats_donggu.json reb_stats_donggu.json data/dong-profile-floor-area.json data/map-search-buildings.json
             git commit -m "chore: monthly donggu stats update"
             git push
           else

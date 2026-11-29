@@ -6,6 +6,7 @@ import {unwrapGov} from '../api/_lib/govapi.js';
 import {referencePoint} from '../map-area-data.js';
 import {locatePermitDong} from './permit-spatial.js';
 import {aggregateTitleAreas, koreaDay} from './dong-profile-areas.js';
+import {mapSearchPublication} from './map-search-publication.js';
 
 const read = async path => JSON.parse(await readFile(path, 'utf8'));
 const file = path => new URL(`../${path}`, import.meta.url);
@@ -13,11 +14,14 @@ const [mapping, {features: boundaries}, manifest] = await Promise.all([
   read(file('haengjeong.json')), read(file('data/permit-admin-boundaries.geojson')), read(file('data/figure-ground/manifest.json')),
 ]);
 const parcelDongs = new Map();
+const footprints = [];
 for (const {file: cell} of manifest.cells) {
   const {features} = await read(file(`data/figure-ground/${cell}`));
   for (const {properties, geometry} of features) {
     if (!/^(29110|12210)\d{5}[12]\d{8}$/.test(properties.pnu)) continue;
-    const dong = locatePermitDong(referencePoint(geometry), boundaries);
+    const point = referencePoint(geometry);
+    const dong = locatePermitDong(point, boundaries);
+    if (point) footprints.push({pnu: properties.pnu, id: properties.id, cell, point, dong});
     if (!dong) continue;
     const parcel = properties.pnu.slice(5);
     if (!parcelDongs.has(parcel)) parcelDongs.set(parcel, new Set());
@@ -55,8 +59,14 @@ if (snapshot && dates.size !== 1) throw new Error('같은 기준일의 전체 �
 const sourceDate = snapshot ? [...dates][0] : koreaDay(new Date().toISOString());
 const data = {version: 1, sourceDate, ...aggregateTitleAreas(titles, mapping, parcelDongs)};
 if (Object.values(data.rows).some(row => !row.area || !row.residentialArea)) throw new Error('행정동별 연면적 자료 누락');
+const search = mapSearchPublication({titles, footprints, mapping, sourceDate, footprintDate: manifest.sourceDate});
+const searchTarget = file('data/map-search-buildings.json');
+const searchTemp = new URL(`${searchTarget.href}.tmp`);
+const {parcels, rows, ...meta} = search;
+await writeFile(searchTemp, `${JSON.stringify(meta).slice(0,-1)},\n"parcels":{\n${Object.entries(parcels).map(([key, value]) => `${JSON.stringify(key)}:${JSON.stringify(value)}`).join(',\n')}\n},\n"rows":[\n${rows.map(row => JSON.stringify(row)).join(',\n')}\n]}\n`);
 const target = file('data/dong-profile-floor-area.json');
 const temp = new URL(`${target.href}.tmp`);
 await writeFile(temp, JSON.stringify(data, null, 2) + '\n');
 await rename(temp, target);
+await rename(searchTemp, searchTarget);
 console.log(`${sourceDate}: ${titles.length}건, 행정동 미분류 ${data.unclassified.count}건`);
