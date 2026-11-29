@@ -7,6 +7,7 @@ import { backfillPermitDongs, loadPermitDongOptions, permitBoundaryDate, permitD
 import { linkHousingActions } from '../permit-housing-actions.js';
 import { fetchOdcloudBuildingPermits } from '../api/_lib/archpms-odcloud.js';
 import { enrichBuildingPermits } from './permit-arch-enrichment.js';
+import { permitProjectPublication } from '../permit-projects.js';
 
 const mapping = JSON.parse(await readFile(new URL('../haengjeong.json', import.meta.url), 'utf8'));
 const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())].sort();
@@ -83,6 +84,13 @@ for (const source of Object.keys(sources)) {
       ...(source === 'housing' && { unlinkedActions }), events }) + '\n';
     await writeFile(temp, publication);
     await archivePermitPublication(new URL('../data/permit-snapshots/', import.meta.url), source, publication);
+    if (source === 'arch') {
+      const projects = permitProjectPublication(records, updatedAt);
+      const projectTemp = new URL('../permit-projects.json.tmp', import.meta.url);
+      await writeFile(projectTemp, JSON.stringify(projects) + '\n');
+      await rename(projectTemp, new URL('../permit-projects.json', import.meta.url));
+      console.log(`arch: 건축사업 진행현황 ${projects.projects.length}건`);
+    }
     await rename(temp, file);
     console.log(`${source}: 법정동 ${dongs.length}곳, 이력 ${events.length}건, 좌표 보완 ${spatialMatches}건`);
   } catch (error) {

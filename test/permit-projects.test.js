@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { permitProjectPublication, permitProjectPeriod, projectStage, projectSummary } from '../permit-projects.js';
+import { permitMapGroups } from '../permit-map-data.js';
+
+const updatedAt = '2026-11-28T16:00:00Z';
+const address = '동구 지산동 220-4번지';
+const row = (fields = {}) => ({ row: { platPlc: address, archGbCdNm: '신축', ...fields } });
+
+test('preserves independent source rows with the same parcel, dates and even rounded ID', () => {
+  const base = { mgmPmsrgstPk: 1e21, archPmsDay: '20260611', realStcnsDay: '20260722' };
+  const { projects } = permitProjectPublication([
+    row({ ...base, totArea: 144.715, useAprDay: '20261026' }),
+    row({ ...base, totArea: 95.814 }),
+  ], updatedAt);
+  assert.deepEqual(projects.map(p => [p.area, p.approval, projectStage(p).key]), [
+    [144.715, '2026-10-26', 'approval'], [95.814, '', 'start'],
+  ]);
+  assert.deepEqual(projectSummary(projects, '2026-01-01'), { permit: 0, start: 1, approval: 1 });
+});
+
+test('uses three Seoul calendar years for permits and includes current approvals from any permit year', () => {
+  assert.deepEqual(permitProjectPeriod(updatedAt), { cutoff: '2026-11-29', year: 2026, from: '2024-01-01', yearStart: '2026-01-01' });
+  const { projects } = permitProjectPublication([
+    row({ archPmsDay: '20240101', stcnsSchedDay: '20250720', realStcnsDay: '20261130', useAprDay: '20260230' }),
+    row({ archPmsDay: '20231231', realStcnsDay: '20240201' }),
+    row({ archPmsDay: '20231231', useAprDay: '20261129' }),
+    row({ useAprDay: '20261001' }),
+    row({ archPmsDay: '20250101', useAprDay: '20251201' }),
+    row({ archPmsDay: '20261001', archGbCdNm: '증축' }),
+  ], updatedAt);
+  assert.deepEqual(projects.map(p => [p.permit, p.start, p.approval]), [
+    ['2023-12-31', '', '2026-11-29'], ['', '', '2026-10-01'],
+    ['2025-01-01', '', '2025-12-01'], ['2024-01-01', '', ''],
+  ]);
+  assert.deepEqual(projectSummary(projects, '2026-01-01'), { permit: 1, start: 0, approval: 2 });
+});
+
+test('popup receives only mapped rows in the selected latest stage; the publication remains intact', () => {
+  const address2 = '동구 지산동 220-5번지';
+  const rows = [{ address, stage: '착공' }, { address, stage: '사용승인' }, { address: address2, stage: '착공' }];
+  const stages = [['착공'], ['사용승인']];
+  const all = permitMapGroups(rows, { '지산동 220-4': [126.9, 35.1] }, stages, '', true);
+  assert.equal(all.total, 3);
+  assert.equal(all.plotted, 2);
+  assert.deepEqual(all.parcels[0].rows, rows.slice(0, 2));
+  const selected = permitMapGroups(rows, { '지산동 220-4': [126.9, 35.1] }, stages, '착공', true);
+  assert.equal(selected.total, 2);
+  assert.deepEqual(selected.parcels[0].rows, [rows[0]]);
+});
+
+test('initial and weekly publications use the same schema and have an application entry point', () => {
+  const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  const publication = JSON.parse(read('permit-projects.json'));
+  assert.equal(publication.version, 1);
+  assert.ok(publication.projects.length > 0 && publication.projects.every(projectStage));
+  assert.match(read('index.html'), /data-permit-source="projects"/);
+  assert.match(read('.github/workflows/update-permit-trends.yml'), /git add -- permit-projects\.json/);
+  assert.match(read('scripts/update-permit-trends.js'), /permitProjectPublication\(records, updatedAt\)/);
+});

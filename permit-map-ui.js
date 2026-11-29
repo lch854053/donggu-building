@@ -1,7 +1,7 @@
-import { permitMapGroups } from './permit-map-data.js';
+import { permitMapGroups } from './permit-map-data.js?v=2';
 import { housingParcelLabel } from './permit-housing-names.js';
 
-const colors = ['#3179c9', '#dc9132', '#359069'];
+const defaultColors = ['#3179c9', '#dc9132', '#359069'];
 const number = new Intl.NumberFormat('ko-KR');
 
 function node(tag, text) {
@@ -10,7 +10,7 @@ function node(tag, text) {
   return element;
 }
 
-function markerFill(stages, counts, total) {
+function markerFill(stages, counts, total, colors) {
   let offset = 0;
   const stops = stages.flatMap(([stage], i) => {
     const count = counts.get(stage);
@@ -22,7 +22,7 @@ function markerFill(stages, counts, total) {
   return stops.length === 1 ? stops[0].split(' ')[0] : `conic-gradient(${stops.join(',')})`;
 }
 
-export function createPermitMap({ canvas, status, filters }) {
+export function createPermitMap({ canvas, status, filters, colors = defaultColors, renderPopup }) {
   let map, markers, dataset, loading, rows = [], stages = [], source, names, selected = '';
   let pendingBounds;
   function fitMap() {
@@ -35,7 +35,7 @@ export function createPermitMap({ canvas, status, filters }) {
 
   function plot(fit = true) {
     if (!map) return;
-    const { parcels, plotted, total } = permitMapGroups(rows, dataset.points, stages, selected);
+    const { parcels, plotted, total } = permitMapGroups(rows, dataset.points, stages, selected, Boolean(renderPopup));
     const missing = total - plotted;
     map.closePopup();
     markers.clearLayers();
@@ -47,16 +47,19 @@ export function createPermitMap({ canvas, status, filters }) {
       const label = complex ? housingParcelLabel(parcel.key, complex) : parcel.key;
       const name = `${label} · ${number.format(parcel.count)}건`;
       const dot = node('span');
-      dot.style.background = markerFill(stages, parcel.stages, parcel.count);
+      dot.style.background = markerFill(stages, parcel.stages, parcel.count, colors);
       dot.setAttribute('aria-hidden', 'true');
       const popup = node('div');
       popup.append(node('strong', label));
       const list = node('ul');
-      for (const [stage] of stages) {
-        const count = parcel.stages.get(stage);
-        if (count) list.append(node('li', `${stage} ${number.format(count)}건`));
+      if (renderPopup) popup.append(renderPopup(parcel.rows));
+      else {
+        for (const [stage] of stages) {
+          const count = parcel.stages.get(stage);
+          if (count) list.append(node('li', `${stage} ${number.format(count)}건`));
+        }
+        popup.append(list);
       }
-      popup.append(list);
       L.marker([lat, lng], {
         title: name,
         icon: L.divIcon({ html: dot, className: 'permit-map-marker', iconSize: [size, size] }),
