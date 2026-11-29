@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=31">
+<link rel="stylesheet" href="styles.css?v=32">
 <link rel="stylesheet" href="dashboard.css?v=3">
 <script type="module" src="dashboard-ui.js?v=3"></script>
 </head>
@@ -672,6 +672,16 @@
       <h2 class="spatial-title" id="spatial-title">건축물 지도</h2>
       <div class="spatial-workspace">
         <div class="spatial-map-frame">
+          <fieldset class="spatial-view-picker" data-view="apt" hidden>
+            <legend>공동주택 지도 보기</legend>
+            <label><input type="radio" name="apt-view" value="detail" checked><span>단지 지도</span></label>
+            <label><input type="radio" name="apt-view" value="density"><span>세대수 히트맵</span></label>
+          </fieldset>
+          <fieldset class="spatial-view-picker" data-view="vacant" hidden>
+            <legend>빈집 지도 보기</legend>
+            <label><input type="radio" name="vacant-view" value="detail" checked><span>등급별 지도</span></label>
+            <label><input type="radio" name="vacant-view" value="density"><span>격자 지도</span></label>
+          </fieldset>
           <div class="spatial-stage">
           <details class="spatial-search-dock" open>
             <summary id="spatial-search-title">건축물 조건검색</summary>
@@ -694,7 +704,6 @@
                 <label class="spatial-field">세대수<select name="households"><option value="">전체 세대수</option><option value="under300">300세대 미만</option><option value="300plus">300세대 이상</option><option value="500plus">500세대 이상</option><option value="1000plus">1,000세대 이상</option></select></label>
                 <label class="spatial-field">준공연도<select name="completionYear"><option value="">전체 연도</option></select></label>
                 <label class="spatial-field">주택 유형<select name="kind"><option value="">전체 유형</option></select></label>
-                <label class="spatial-field">관리 유형<select name="management"><option value="">전체 관리 유형</option><option value="@unknown">미확인</option></select></label>
               </div>
               <fieldset class="spatial-section" data-source-filters="vacant" hidden><legend>빈집 등급</legend><div id="map-grade-filters" class="spatial-grade-filters"></div></fieldset>
               <div class="spatial-actions" id="map-search-actions">
@@ -4612,7 +4621,7 @@ let spatialSearchPromise;
 let mapViewport = {center:MAP_CENTER, zoom:MAP_DEFAULT_ZOOM};
 function initMapTab(){
   const panel = document.getElementById('map-sub-general');
-  spatialSearchPromise ||= import('./map-search-ui.js?v=3').then(({mountSpatialSearch}) => {
+  spatialSearchPromise ||= import('./map-search-ui.js?v=4').then(({mountSpatialSearch}) => {
     const search = mountSpatialSearch(panel, {
       L, ...mapViewport, addGeneralBasemap,
       showDetail:showMapDetailCard, closeDetail:closeMapCard,
@@ -4692,7 +4701,6 @@ function renderAptCard(d){
     <table class="mc-tbl">
       <tr><th>종류</th><td>${esc(d.kind || "—")}</td></tr>
       <tr><th>세대수</th><td>${d.hhld != null ? Number(d.hhld).toLocaleString("ko-KR") + "세대" : "—"}</td></tr>
-      <tr><th>관리 유형</th><td>${esc(d.management || "미확인")}</td></tr>
       ${d.dongCnt ? `<tr><th>동수</th><td>${d.dongCnt}동</td></tr>` : ""}
       ${d.grndFlr ? `<tr><th>층수</th><td>지하 ${d.ugrndFlr||0} / 지상 ${d.grndFlr}</td></tr>` : ""}
       <tr><th>사용승인일</th><td>${esc(formatDate(d.useAprDay))}</td></tr>
@@ -4737,7 +4745,6 @@ async function loadAptCardDetail(kaptCode, pnu){
     if(b.codeSaleNm) rows.push(["분양형태", b.codeSaleNm]);
     if(b.kaptBcompany) rows.push(["시공사", b.kaptBcompany]);
     if(b.kaptAcompany) rows.push(["시행사", b.kaptAcompany]);
-    if(b.codeMgrNm) rows.push(["관리방식", b.codeMgrNm]);
     if(b.kaptTel) rows.push(["관리사무소", b.kaptTel]);
     if(b.kaptFax) rows.push(["FAX", b.kaptFax]);
     if(d && d.kaptdEcnt != null) rows.push(["승강기", d.kaptdEcnt + "대"]);

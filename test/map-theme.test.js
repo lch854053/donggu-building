@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {sampleMapRows} from '../map-search-data.js';
-import {aptManagementTypes, householdMarkerSize, mapApprovalYear, mapHouseholds, matchesMapApartment,
-  matchesMapAreaBand, matchesMapYear, vacancyDensity, vacancyGrade, visibleHouseholdMarkers} from '../map-theme-data.js';
+import {apartmentDecades, householdMarkerSize, mapApprovalYear, mapHouseholds, matchesMapApartment,
+  matchesMapAreaBand, matchesMapYear, vacancyGrade, visibleHouseholdMarkers} from '../map-theme-data.js';
+import {colorHouseholdHeat, householdHeat, vacancyGrid} from '../map-density.js';
 
 test('map approval-year and area filters retain boundary records and exclude missing values', () => {
   assert.equal(mapApprovalYear('2000-02-29'), '2000');
@@ -20,23 +21,20 @@ test('map approval-year and area filters retain boundary records and exclude mis
   assert.equal(matchesMapAreaBand(3000, '3000plus'), true);
 });
 
-test('apartment filters combine published name, household count, approval year, and exact K-APT metadata', () => {
+test('apartment filters combine published name, household count, housing type and approval decade', () => {
   const read = file => JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url)));
-  const management = aptManagementTypes(read('aptlist_donggu.json'));
-  const apt = read('apt_geo.json').find(row => row.kaptCode === 'A10023646');
-  const row = {...apt, management:management.get(apt.kaptCode)};
-  assert.ok(row.management);
-  const filters = {name:'계림 아이파크 sk뷰', kind:'아파트', households:'1000plus', completionYear:'2022', management:row.management};
+  const row = read('apt_geo.json').find(row => row.kaptCode === 'A10023646');
+  const filters = {name:'계림 아이파크 sk뷰', kind:'아파트', households:'1000plus', completionYear:'2020s'};
   assert.equal(matchesMapApartment(row, filters), true);
-  assert.equal(matchesMapApartment(row, {...filters, completionYear:'2021'}), false);
+  assert.equal(matchesMapApartment(row, {...filters, completionYear:'2010s'}), false);
+  assert.equal(matchesMapApartment(row, {...filters, kind:'연립'}), false);
   assert.equal(matchesMapApartment({...row, hhld:null}, filters), false);
-  assert.equal(matchesMapApartment({...row, management:''}, {...filters, management:'@unknown'}), true);
+  assert.deepEqual(apartmentDecades(['20191231','20200101','20291231','20230230','20310101',null].map(useAprDay => ({useAprDay}))), [
+    ['2030s','2030~2039년'], ['2020s','2020~2029년'], ['2010s','2010~2019년'],
+  ]);
 });
 
-test('duplicate complexes never acquire an arbitrary management type', () => {
-  const row = {kaptCode:'A123', bass:{codeMgrNm:' 위탁관리 '}};
-  assert.equal(aptManagementTypes([row]).get('A123'), '위탁관리');
-  assert.equal(aptManagementTypes([row,row]).get('A123'), '');
+test('household markers use valid positive counts', () => {
   assert.equal(mapHouseholds(0), null);
   assert.equal(mapHouseholds('300'), 300);
   assert.ok(householdMarkerSize(1000) > householdMarkerSize(300));
@@ -48,16 +46,32 @@ test('overlapping household labels favor the larger complex without hiding point
   assert.deepEqual(visibleHouseholdMarkers(rows, ([x,y]) => ({x,y})).map(({row}) => row), [rows[1], rows[4], rows[3]]);
 });
 
-test('vacancy grade colors do not imply a published grade, and density uses only selected located records', () => {
+test('vacancy grids count only located records with a known grade, including singletons', () => {
   assert.equal(vacancyGrade(' 4등급 '), '4등급');
-  assert.equal(vacancyGrade(null), '미분류');
-  assert.equal(vacancyGrade('5등급'), '미분류');
-  const located = Array.from({length:4}, (_, i) => ({point:[126.9001+i/10000,35.1001]}));
-  const outside = [{point:[126.95,35.15]}, {}];
-  const [halo, ...rest] = vacancyDensity([...located,...outside]);
-  assert.equal(halo.count, 4);
-  assert.equal(rest.length, 0);
-  assert.deepEqual(vacancyDensity([...located.slice(1),...outside]), []);
+  assert.equal(vacancyGrade(null), '');
+  assert.equal(vacancyGrade('5등급'), '');
+  const a = {point:[126.9001,35.1001],grade:'1등급'}, b = {point:[126.9002,35.1002],grade:'2등급'};
+  const c = {point:[126.95,35.15],grade:'3등급'};
+  const full = vacancyGrid([a,b,c,{point:a.point}, {grade:'1등급'}]);
+  assert.deepEqual(full.map(cell => cell.count), [2,1]);
+  assert.deepEqual(vacancyGrid([b])[0].bounds, full[0].bounds);
+  assert.equal(vacancyGrid([b])[0].count, 1);
+});
+
+test('household heat increases in proportion to confirmed nearby households on a fixed spatial scale', () => {
+  const point = [126.92,35.15];
+  const single = householdHeat([{point,hhld:100}]);
+  const combined = householdHeat([{point,hhld:100},{point,hhld:300},{point,hhld:0},{hhld:1500}]);
+  assert.deepEqual(combined.bounds, single.bounds);
+  assert.ok(Math.max(...single.values) > 95);
+  for (let i = 0; i < combined.values.length; i++) assert.ok(Math.abs(combined.values[i]-single.values[i]*4) < .00005);
+  assert.equal(single.values[0], 0);
+  assert.equal(householdHeat([{point},{point,hhld:0},{hhld:300}]), null);
+  const colors = new Uint8ClampedArray(16);
+  colorHouseholdHeat([0,40,300,1800],colors);
+  assert.equal(colors[3], 0);
+  assert.ok(colors[7] > 0 && colors[7] < colors[11]);
+  assert.notDeepEqual(colors.slice(8,11),colors.slice(12,15));
 });
 
 test('overview rendering spreads a limited sample across parcel order without duplicating records', () => {
