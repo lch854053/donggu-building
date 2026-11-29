@@ -521,7 +521,10 @@
       <div class="card-body">
         <p id="pp-status" role="status">건축사업 자료를 불러오는 중…</p>
         <div id="pp-results" hidden>
-          <p class="pp-caveat">신축 인허가 원본 기록 기준입니다. ‘미확인’은 날짜가 확인되지 않았다는 뜻이며, 공사 중단이나 허가 취소를 뜻하지 않습니다.</p>
+          <p class="pp-caveat">건축 인허가 원본 기록 기준입니다. 날짜 미확인은 공사 중단이나 허가 취소를 뜻하지 않습니다.</p>
+          <div class="permit-controls">
+            <label>건축행위 구분<select id="pp-kind"><option value="all">전체 구분</option></select></label>
+          </div>
           <dl id="pp-summary" class="pp-summary"></dl>
           <section class="permit-section" aria-labelledby="pp-list-title">
             <div class="permit-controls permit-detail-head pp-controls">
@@ -730,7 +733,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=16"></script>
+<script type="module" src="permit-trends-ui.js?v=17"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)

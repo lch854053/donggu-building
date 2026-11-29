@@ -347,7 +347,7 @@ async function load() {
 
 function openPermitView() {
   if (sourceKey !== 'projects') return load();
-  import('./permit-projects-ui.js?v=2').then(({ loadPermitProjects }) => loadPermitProjects(projectPanel)).catch(() => {
+  import('./permit-projects-ui.js?v=3').then(({ loadPermitProjects }) => loadPermitProjects(projectPanel)).catch(() => {
     projectPanel.querySelector('#pp-status').textContent = '진행현황 화면을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';
   });
 }
