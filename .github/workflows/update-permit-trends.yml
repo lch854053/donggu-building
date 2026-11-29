@@ -34,6 +34,7 @@ jobs:
       - name: Publish complete sources only
         run: |
           node scripts/build-dong-profile.mjs permits
+          node scripts/build-city-dashboard.mjs
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for source in arch housing demol; do
@@ -41,7 +42,7 @@ jobs:
             if [ -f "$file" ]; then git add -- "$file"; fi
           done
           if [ -f permit-projects.json ]; then git add -- permit-projects.json; fi
-          git add -- data/dong-profile-permits.json
+          git add -- data/dong-profile-permits.json data/city-dashboard.json
           if [ -d data/permit-snapshots ]; then git add -- data/permit-snapshots/; fi
           if ! git diff --cached --quiet; then
             git commit -m 'chore: refresh Donggu permit trends'
