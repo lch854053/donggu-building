@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { permitProjectPublication, permitProjectPeriod, projectStage, projectSummary } from '../permit-projects.js';
+import { permitProjectPublication, permitProjectPeriod, projectStage, projectSummary, sortProjectsByArea } from '../permit-projects.js';
 import { permitMapGroups } from '../permit-map-data.js';
 
 const updatedAt = '2026-11-28T16:00:00Z';
@@ -48,6 +48,17 @@ test('popup receives only mapped rows in the selected latest stage; the publicat
   const selected = permitMapGroups(rows, { '지산동 220-4': [126.9, 35.1] }, stages, '착공', true);
   assert.equal(selected.total, 2);
   assert.deepEqual(selected.parcels[0].rows, [rows[0]]);
+});
+
+test('sorts numeric floor areas in both directions, leaving ties stable and missing areas last', () => {
+  const projects = Object.freeze([
+    { id: 'missing' }, { id: 'large', area: 1100 }, { id: 'tie-1', area: 88.75 },
+    { id: 'small', area: 9.5 }, { id: 'tie-2', area: 88.75 }, { id: 'zero', area: 0 },
+  ]);
+  const ids = order => sortProjectsByArea(projects, order).map(({ id }) => id);
+  assert.deepEqual(ids('area-asc'), ['small', 'tie-1', 'tie-2', 'large', 'missing', 'zero']);
+  assert.deepEqual(ids('area-desc'), ['large', 'tie-1', 'tie-2', 'small', 'missing', 'zero']);
+  assert.deepEqual(ids(''), ['missing', 'large', 'tie-1', 'small', 'tie-2', 'zero']);
 });
 
 test('initial and weekly publications use the same schema and have an application entry point', () => {

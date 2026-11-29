@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 <div class="wrap">
@@ -527,6 +527,7 @@
             <div class="permit-controls permit-detail-head pp-controls">
               <h3 id="pp-list-title">사업별 진행 기록</h3>
               <label>목록 필터<select id="pp-filter"><option value="">전체 기록</option><option value="permit">허가 후 착공 미확인</option><option value="start">착공 후 사용승인 미확인</option><option value="approval">사용승인 확인</option></select></label>
+              <label>정렬<select id="pp-sort"><option value="">최근 기록순</option><option value="area-asc">연면적 오름차순</option><option value="area-desc">연면적 내림차순</option></select></label>
             </div>
             <p id="pp-list-count" aria-live="polite"></p>
             <div id="pp-list"></div>
@@ -729,7 +730,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=15"></script>
+<script type="module" src="permit-trends-ui.js?v=16"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)
