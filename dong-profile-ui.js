@@ -1,4 +1,4 @@
-import {buildDongProfiles, profileAxes, radarValues} from './dong-profile.js';
+import {buildDongProfiles, profileAxes, radarValues} from './dong-profile.js?v=2';
 import {loadVacantList} from './vacant-source.js';
 
 const localNumber = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 1});
@@ -17,23 +17,26 @@ const svgNode = (tag, attrs, text) => {
   return el;
 };
 
-async function read(path) {
-  const response = await fetch(`/${path}.json`);
+async function read(path, version = '') {
+  const response = await fetch(`/${path}.json${version ? `?v=${version}` : ''}`);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
 function radar(profiles, maxima) {
   const svg = svgNode('svg', {viewBox: '0 0 420 340', 'aria-hidden': 'true'});
-  const position = (i, value) => [210 + 121 * value * Math.sin(i * Math.PI / 3), 170 - 121 * value * Math.cos(i * Math.PI / 3)];
+  const cx = 210, cy = 170;
+  const position = (i, value) => [cx + 121 * value * Math.sin(i * Math.PI / 3), cy - 121 * value * Math.cos(i * Math.PI / 3)];
   for (const scale of [.25, .5, .75, 1]) {
     svg.append(svgNode('polygon', {class: 'dp-grid-line', points: profileAxes.map((_, i) => position(i, scale).join(',')).join(' ')}));
   }
   profileAxes.forEach(({label}, i) => {
     const [x, y] = position(i, 1);
-    const [tx, ty] = position(i, 1.34);
-    svg.append(svgNode('line', {class: 'dp-grid-line', x1: 210, y1: 170, x2: x, y2: y}),
-      svgNode('text', {x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'middle'}, label));
+    const [tx, ty] = position(i, 1.31);
+    const words = label === '주거용 연면적 비율' ? ['주거용', '연면적 비율'] : [label];
+    const text = svgNode('text', {x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'middle'});
+    words.forEach((word, j) => text.append(svgNode('tspan', {x: tx, dy: words.length === 1 ? 0 : j ? 17 : -8}, word)));
+    svg.append(svgNode('line', {class: 'dp-grid-line', x1: cx, y1: cy, x2: x, y2: y}), text);
   });
   for (const [profile, css] of [...profiles].reverse()) {
     const points = radarValues(profile, maxima).map((value, i) => value == null ? null : position(i, value));
@@ -56,7 +59,7 @@ function renderSummary(container, profile) {
     ['전체 건축물', `${number(profile.buildings)}동`, '수록된 건물 도형 기준'],
     ['30년 이상 노후건축물', percent(profile.oldRatio), `연도 확인 ${number(profile.ageKnown)}동 중 ${number(profile.old)}동`],
     ['빈집', `${number(profile.vacant)}개소`, '동구 공개 목록 기준'],
-    ['공동주택 세대수', `${number(profile.households)}세대`, '공개 단지 자료 기준'],
+    ['공동주택 비율', percent(profile.collectiveShare), `전체 ${number(profile.totalHomes)}호 중 ${number(profile.collectiveHomes)}호`],
   ];
   container.replaceChildren(...cards.map(([label, value, detail]) => {
     const card = node('div');
@@ -93,12 +96,11 @@ export function mountDongProfile(panel) {
     status.hidden = false;
     status.textContent = '행정동 자료를 불러오는 중입니다.';
     try {
-      const [buildings, permits, mapping, vacant, kapt, extra, odcloud] = await Promise.all([
-        read('data/dong-profile-buildings'), read('data/dong-profile-permits'), read('haengjeong'), loadVacantList(),
-        read('aptlist_donggu'), read('aptlist_extra_donggu'), read('aptlist_odcloud_donggu'),
+      const [buildings, permits, housing, floors, vacant] = await Promise.all([
+        read('data/dong-profile-buildings'), read('data/dong-profile-permits', '2'), read('data/dong-profile-housing'),
+        read('data/dong-profile-floor-area'), loadVacantList(),
       ]);
-      const {profiles, district, maxima, vacantDates, vacantUnknown, housingUnknown} =
-        buildDongProfiles({buildings, permits, mapping, vacant, kapt, supplements: [...extra, ...odcloud]});
+      const {profiles, district, maxima, vacantDates, vacantUnknown} = buildDongProfiles({buildings, permits, housing, floors, vacant});
       const names = [...profiles.keys()];
       const districtLabel = '동구 기준값';
       const option = (text, value = text) => new Option(text, value);
@@ -120,11 +122,12 @@ export function mountDongProfile(panel) {
 
       const listDates = vacantDates.length ? ` (${vacantDates.join('·')})` : '';
       find('.dp-method ul').replaceChildren(...[
-        `전체 건축물·노후도·주거 비중: ${buildings.source}(${buildings.sourceDate}). 건물 도형 대표점을 ${buildings.boundaryDate} 기준 행정동 경계에 대입했습니다. 미분류 ${number(buildings.unclassified)}동은 제외했습니다. 노후도는 수록 기준연도(${buildings.referenceYear}년)에서 건축연도를 빼 30년 이상인 건물의 비율이며, 연도 미확인은 분모에서 뺐습니다. 주거 비중은 전체 수록 건물 중 주용도가 단독·공동주택인 건물의 비율입니다.`,
-        `개발활동: 건축 인허가 공개 자료(${permits.period.join('~')}년, ${permits.updatedAt.slice(0, 10)} 수집)의 건축허가 건수를 건물 1,000동당 환산했습니다. 착공·사용승인과 행정동 미분류 ${number(permits.unclassified)}건은 반영하지 않습니다.`,
+        `전체 건축물·노후도: ${buildings.source}(${buildings.sourceDate}). 건물 도형 대표점을 ${buildings.boundaryDate} 기준 행정동 경계에 대입했습니다. 미분류 ${number(buildings.unclassified)}동은 제외했습니다. 노후도는 수록 기준연도(${buildings.referenceYear}년)에서 건축연도를 빼 30년 이상인 건물의 비율이며, 연도 미확인은 분모에서 뺐습니다.`,
+        `개발활동: 최근 5년(${permits.period.join(' ~ ')}) 건축허가 기록의 연면적 합계 ÷ 행정동 면적(㎢). 착공·사용승인·별도 주택 인허가 기록은 포함하지 않습니다. 각 기록의 전체 연면적을 합산하므로 새로 늘어난 면적과는 다릅니다. 행정동 미분류 ${number(permits.unclassified.count)}건과 분류된 기록 중 연면적 미확인 ${number(district.permitMissing)}건은 합계에서 제외했습니다.`,
         `빈집: 동구 빈집 현황${listDates}${vacantUnknown ? `, 행정동 미분류 ${number(vacantUnknown)}개소 제외` : ''}. 차트의 빈집 비율은 공개 목록의 빈집 개소를 수록 주거용 건물 100동당으로 환산한 참고값이며, 통계 탭의 총조사 미거주 주택 비율과 다릅니다.`,
-        `공동주택: K-APT·동구 공개 목록 및 보완 목록에 수록된 단지의 세대수 합계입니다. 오피스텔과 행정동 또는 세대수 미확인 ${number(housingUnknown)}개 단지는 반영하지 않습니다.`,
-        '건축 밀도: 행정동 경계 면적(㎢)당 수록 건물 수입니다. 동구 기준값은 13개 동의 분자·분모를 각각 합산한 뒤 계산하며, 공동주택만 동별 세대수의 평균을 씁니다.',
+        `공동주택 비율: ${housing.year}년 KOSIS 주택총조사(${housing.tableId})의 (아파트 + 연립주택 + 다세대주택) ÷ 전체 주택 수 × 100. 가구나 세대가 아닌 주택 호수 기준입니다.`,
+        `연면적 밀도·주거용 연면적 비율: 건축HUB 일반건축물대장·표제부(${floors.sourceDate} 조회)의 연면적 합계를 사용합니다. 밀도는 전체 연면적 ÷ 행정동 면적(㎢)이고, 주거용 비율은 주용도가 단독·공동주택인 건물의 연면적 ÷ 전체 연면적 × 100입니다. 복합용도 건물의 층별 면적은 나누지 않았습니다. 행정동 미분류 ${number(floors.unclassified.count)}건과 분류된 표제부 중 연면적 미확인 ${number(Object.values(floors.rows).reduce((n, r) => n + r.missingArea, 0))}건은 제외했습니다.`,
+        '동구 기준값은 13개 행정동의 분자와 분모를 각각 합산한 뒤 계산합니다.',
       ].map(text => node('li', text)));
       primary.addEventListener('change', render);
       compare.addEventListener('change', render);

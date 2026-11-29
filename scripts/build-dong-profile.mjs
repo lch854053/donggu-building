@@ -2,11 +2,11 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {referencePoint} from '../map-area-data.js';
 import {locatePermitDong} from './permit-spatial.js';
 import {permitBoundaryDate} from './permit-dong-backfill.js';
+import {aggregatePermitAreas} from './dong-profile-areas.js';
 
 const read = async path => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
 const write = (path, data) => writeFile(new URL(`../data/${path}`, import.meta.url), JSON.stringify(data, null, 2) + '\n');
 const names = Object.keys((await read('haengjeong.json')).hdong2bjd);
-const output = Object.fromEntries(names.map(name => [name, 0]));
 
 if (process.argv[2] === 'buildings') {
   const boundaries = await read('data/permit-admin-boundaries.geojson');
@@ -52,17 +52,7 @@ if (process.argv[2] === 'buildings') {
   await write('dong-profile-buildings.json', {version: 1, source: manifest.source,
     sourceDate: manifest.sourceDate || manifest.generatedAt.slice(0, 10), referenceYear, boundaryDate: permitBoundaryDate, unclassified, rows});
 } else if (process.argv[2] === 'permits') {
-  const {updatedAt, events} = await read('permit-trends-arch.json');
-  const year = Number(updatedAt?.slice(0, 4));
-  if (!Number.isInteger(year) || !events?.length) throw new Error('건축 인허가 원본 오류');
-  let unclassified = 0;
-  for (const {day, stage, dong} of events) {
-    const eventYear = Number(day.slice(0, 4));
-    if (stage !== '건축허가' || !(eventYear >= year - 2 && eventYear <= year)) continue;
-    if (Object.hasOwn(output, dong)) output[dong]++;
-    else unclassified++;
-  }
-  await write('dong-profile-permits.json', {version: 1, updatedAt, period: [year - 2, year], unclassified, rows: output});
+  await write('dong-profile-permits.json', aggregatePermitAreas(await read('permit-trends-arch.json'), names));
 } else {
   throw new Error('Usage: node scripts/build-dong-profile.mjs buildings|permits');
 }

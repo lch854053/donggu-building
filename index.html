@@ -5598,7 +5598,7 @@ function switchAnalysisSubtab(which){
   }
   if(which === "dong"){
     const panel = document.getElementById("analysis-sub-dong");
-    dongPanelPromise ||= import('./dong-profile-ui.js').then(({mountDongProfile}) => mountDongProfile(panel)).catch(() => {
+    dongPanelPromise ||= import('./dong-profile-ui.js?v=2').then(({mountDongProfile}) => mountDongProfile(panel)).catch(() => {
       dongPanelPromise = null;
       panel.querySelector('.dp-status').textContent = '행정동 분석을 열지 못했습니다. 탭을 다시 선택해 주세요.';
     });

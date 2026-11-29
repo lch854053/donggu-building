@@ -35,6 +35,13 @@ jobs:
         env:
           REB_API_KEY: ${{ secrets.REB_API_KEY }}
 
+      - name: Update building-register floor area by administrative district
+        continue-on-error: true  # Keep the last complete area publication if the source fails.
+        timeout-minutes: 5
+        run: node scripts/update-dong-profile-floor-area.mjs
+        env:
+          BLD_SERVICE_KEY: ${{ secrets.BLD_SERVICE_KEY }}
+
       - name: Validate generated JSON (prevent empty/regressed data)
         run: |
           set -e
@@ -63,7 +70,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if [ -n "$(git status --porcelain)" ]; then
-            git add stats_donggu.json sgis_stats_donggu.json reb_stats_donggu.json
+            git add stats_donggu.json sgis_stats_donggu.json reb_stats_donggu.json data/dong-profile-floor-area.json
             git commit -m "chore: monthly donggu stats update"
             git push
           else
