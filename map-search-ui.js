@@ -31,17 +31,18 @@ function cacheJson() {
   };
 }
 
-export function mountSpatialSearch(panel, {L, bounds, center, zoom, showDetail, closeDetail, addGeneralBasemap}) {
+export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDetail, addGeneralBasemap}) {
   const find = selector => panel.querySelector(selector);
   const form = find('#map-search-form'), fields = form.elements, hint = find('#mapHint'), run = find('#mapRunBtn');
   const output = find('#map-search-results');
   const dock = find('.spatial-search-dock');
   dock.open = !matchMedia('(max-width:650px)').matches;
-  const map = L.map(find('#mapView'), {maxBounds: bounds, maxBoundsViscosity: .9, maxZoom:mapViewZoom.max, minZoom:mapViewZoom.min, zoomControl:false});
+  // Let users drag features out from under the search dock, even at overview zoom.
+  const map = L.map(find('#mapView'), {maxZoom:mapViewZoom.max, minZoom:mapViewZoom.min, zoomControl:false});
   // VWorld no longer serves the gray layer; desaturate the supported Base tiles instead.
   const gray = L.tileLayer('/api/vworld-tile?layer=Base&z={z}&y={y}&x={x}',
-    {maxZoom: 19, bounds, attribution: 'VWorld', className: 'spatial-gray-tiles'}).addTo(map);
-  const aerial = L.layerGroup(addGeneralBasemap(map).map(layer => layer.remove()));
+    {maxZoom: 19, attribution: 'VWorld', className: 'spatial-gray-tiles'}).addTo(map);
+  const aerial = L.layerGroup(addGeneralBasemap(map, null).map(layer => layer.remove()));
   L.control.zoom({position:'topright', zoomInTitle:'확대', zoomOutTitle:'축소'}).addTo(map);
   const basemapControl = L.control.layers({'일반지도': gray, '위성지도': aerial}, null, {position:'topright', collapsed:false}).addTo(map);
   basemapControl.getContainer().setAttribute('aria-label','일반·위성지도 전환');
