@@ -21,10 +21,12 @@ test('counts only the two published stages within the Seoul collection date', ()
   ] });
 });
 
-test('shows the incomplete year and exposes counts as a table', () => {
+test('keeps the incomplete-year chart accessible without a separate counts disclosure', () => {
   const stats = annualPermitStats(publication([{ day: '2026-01-01', stage: '건축허가' }]));
   const html = renderPermitStats(stats);
-  assert.match(html, /2026\*<\/th><td class="num">1<\/td><td class="num">0<\/td>/);
+  assert.match(html, /class="st-permit-year-label">2026\*/);
+  assert.match(html, /role="img" aria-label="2026년 건축허가 1건, 사용승인 0건"/);
+  assert.doesNotMatch(html, /<details\b|연도별 수치 보기/);
   assert.match(html, /마지막 정상 수집일: 2026-11-29/);
   assert.match(html, /--pct:25\.000%/);
   assert.doesNotMatch(renderPermitStats({ ...stats, cutoff: '2026-12-31' }), /2026\*/);

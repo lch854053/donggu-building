@@ -36,21 +36,17 @@ export function renderPermitStats({ cutoff, lastYear, rows }) {
     <div class="st-permit-pair">${stages.map(([name, key]) => `<div class="st-permit-bar ${key}" style="--pct:${(row[key] / max * 100).toFixed(3)}%" title="${row.year}년 ${name} ${countFormat.format(row[key])}건"><span>${countFormat.format(row[key])}</span></div>`).join('')}</div>
     <div class="st-permit-year-label">${yearLabel(row.year)}</div>
   </div>`).join('');
-  const tableRows = rows.map(row => `<tr><th scope="row">${yearLabel(row.year)}</th>${stages.map(([, key]) => `<td class="num">${countFormat.format(row[key])}</td>`).join('')}</tr>`).join('');
+  const chartLabel = rows.map(row => `${row.year}년 ${stages.map(([name, key]) => `${name} ${countFormat.format(row[key])}건`).join(', ')}`).join('. ');
 
   return `<p class="st-permit-meta">${period} · 동구 전체 · 단위: 건</p>
-    <div class="st-permit-scroll" aria-hidden="true">
+    <div class="st-permit-scroll" role="img" aria-label="${chartLabel}">
       <div class="st-permit-plot" style="--years:${rows.length}">
         <div class="st-permit-grid">${grid}</div>
         <div class="st-permit-columns">${columns}</div>
       </div>
     </div>
     <ul class="st-permit-legend" aria-hidden="true">${stages.map(([name, key]) => `<li><span class="${key}"></span>${name}</li>`).join('')}</ul>
-    <p class="st-permit-meta">${partial ? `* ${lastYear}년은 연간 확정치가 아닙니다. ` : ''}마지막 정상 수집일: ${cutoff}<br>출처: 건축HUB 건축인허가 기본개요 · 건축허가일과 사용승인일의 해당 연도 기준</p>
-    <details class="st-permit-values">
-      <summary>연도별 수치 보기</summary>
-      <div class="d-mini-scroll"><table class="d-mini" aria-label="연도별 건축허가 및 사용승인 건수"><thead><tr><th scope="col">연도</th>${stages.map(([name]) => `<th scope="col" class="num">${name}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></div>
-    </details>`;
+    <p class="st-permit-meta">${partial ? `* ${lastYear}년은 연간 확정치가 아닙니다. ` : ''}마지막 정상 수집일: ${cutoff}<br>출처: 건축HUB 건축인허가 기본개요 · 건축허가일과 사용승인일의 해당 연도 기준</p>`;
 }
 
 export async function loadPermitStats(panel) {

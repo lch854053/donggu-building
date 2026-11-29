@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 <div class="wrap">
@@ -4194,7 +4194,7 @@ let ST_REB = null;    // reb_stats_donggu.json 캐시
 async function initStatsTab(){
   const permitBody = document.getElementById("stPermitBody");
   if(!permitBody.dataset.state){
-    import("./stats-permits.js").then(({ loadPermitStats }) => loadPermitStats(permitBody)).catch(() => {
+    import("./stats-permits.js?v=2").then(({ loadPermitStats }) => loadPermitStats(permitBody)).catch(() => {
       permitBody.textContent = "건축허가·사용승인 통계를 불러오지 못했습니다.";
     });
   }
