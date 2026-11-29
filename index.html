@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 <div class="wrap">
@@ -523,6 +523,10 @@
       <div class="card-head"><h2><span class="num-tag">통</span>동구 주요 통계 지표</h2></div>
       <div class="card-body">
         <div id="stBody"><div class="d-panel-hint">통계 불러오는 중…</div></div>
+        <section class="st-permits" aria-labelledby="stPermitHeading">
+          <h3 id="stPermitHeading" class="st-source-title">연도별 건축허가 및 사용승인 추이</h3>
+          <div id="stPermitBody"><div class="d-panel-hint" role="status">건축허가·사용승인 통계를 불러오는 중…</div></div>
+        </section>
       </div>
     </div>
   </div><!-- /tab-stats -->
@@ -4188,6 +4192,12 @@ let ST_SGIS = null;   // sgis_stats_donggu.json 캐시
 let ST_REB = null;    // reb_stats_donggu.json 캐시
 
 async function initStatsTab(){
+  const permitBody = document.getElementById("stPermitBody");
+  if(!permitBody.dataset.state){
+    import("./stats-permits.js").then(({ loadPermitStats }) => loadPermitStats(permitBody)).catch(() => {
+      permitBody.textContent = "건축허가·사용승인 통계를 불러오지 못했습니다.";
+    });
+  }
   if(ST_DATA) return;
   const body = document.getElementById("stBody");
   try{

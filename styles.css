@@ -666,6 +666,35 @@
   .st-source-title span{font-size:11px;font-weight:500;color:var(--accent);margin-left:5px}
   .st-source-note{font-size:11px;color:var(--mute)}
   .st-note{margin-top:9px;font-size:10px;line-height:1.45;color:var(--mute)}
+  .st-permits{--permit-bar:#3275cf;--approval-bar:#31865b;margin-top:24px;padding-top:16px;border-top:2px solid var(--line)}
+  .st-permits h3{margin:0 0 6px}
+  .st-permit-meta{margin:0;color:var(--ink-soft);font-size:12px;line-height:1.6}
+  .st-permit-scroll{overflow-x:auto;padding:27px 0 0}
+  .st-permit-plot{position:relative;height:clamp(148px,31vw,360px);min-width:calc(28px * var(--years) + 32px);margin:0 0 22px;padding-left:36px}
+  .st-permit-grid{position:absolute;inset:0 0 0 36px}
+  .st-permit-tick{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}
+  .st-permit-tick span{position:absolute;right:100%;transform:translateY(-55%);padding-right:6px;color:var(--ink-soft);font:11px var(--mono)}
+  .st-permit-columns{position:relative;height:100%;display:grid;grid-template-columns:repeat(var(--years),minmax(0,1fr))}
+  .st-permit-year{position:relative;display:grid;justify-items:center}
+  .st-permit-pair{display:flex;align-items:end;gap:clamp(2px,.5vw,6px);width:84%;max-width:120px;height:100%}
+  .st-permit-bar{position:relative;flex:1;height:var(--pct);border-radius:5px 5px 0 0}
+  .st-permit-bar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:4px;color:var(--ink);font:600 11px var(--mono)}
+  .st-permit-bar.permit,.st-permit-legend .permit{background:var(--permit-bar)}
+  .st-permit-bar.approval,.st-permit-legend .approval{background:var(--approval-bar)}
+  .st-permit-year-label{position:absolute;top:100%;margin-top:6px;color:var(--ink);font:11px var(--mono)}
+  .st-permit-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin:10px 0 12px;padding:0;list-style:none;color:var(--ink);font-size:12px}
+  .st-permit-legend li{display:flex;align-items:center;gap:6px}
+  .st-permit-legend span{width:9px;height:9px;border-radius:50%}
+  .st-permit-values{margin-top:8px;font-size:12px;color:var(--ink-soft)}
+  .st-permit-values summary{width:fit-content;padding:5px 0;cursor:pointer}
+  .st-permit-values summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .st-permits .btn{margin-top:8px}
+  @media(max-width:640px){
+    .st-permit-bar span{display:none}
+    .st-permit-plot{padding-left:28px}
+    .st-permit-grid{left:28px}
+    .st-permit-year-label,.st-permit-tick span{font-size:10px}
+  }
   .st-type-list{display:flex;flex-direction:column;gap:8px}
   .st-type-row{font-size:12px}
   .st-type-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
