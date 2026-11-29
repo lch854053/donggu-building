@@ -34,7 +34,9 @@ export function mountSpatialSearch(panel, {L, bounds, center, zoom, showDetail, 
   const form = find('#map-search-form'), fields = form.elements, hint = find('#mapHint'), run = find('#mapRunBtn');
   const advanced = find('#map-search-advanced'), output = find('#map-search-results');
   const map = L.map(find('#mapView'), {maxBounds: bounds, maxBoundsViscosity: .9, maxZoom: 19, minZoom: 11});
-  const gray = L.tileLayer('/api/vworld-tile?layer=gray&z={z}&y={y}&x={x}', {maxZoom: 19, bounds, attribution: 'VWorld'}).addTo(map);
+  // VWorld no longer serves the gray layer; desaturate the supported Base tiles instead.
+  const gray = L.tileLayer('/api/vworld-tile?layer=Base&z={z}&y={y}&x={x}',
+    {maxZoom: 19, bounds, attribution: 'VWorld', className: 'spatial-gray-tiles'}).addTo(map);
   const aerial = L.layerGroup(addGeneralBasemap(map).map(layer => layer.remove()));
   L.control.layers({'회색 지도': gray, '항공사진': aerial}, null, {position: 'topright'}).addTo(map);
   if (L.control.fullscreen) L.control.fullscreen({position:'topleft', title:'전체화면', titleCancel:'전체화면 종료',
