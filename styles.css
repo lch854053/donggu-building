@@ -575,6 +575,13 @@
   .spatial-section legend + *{clear:both}
   .spatial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;margin-top:7px}
   .spatial-workspace [hidden]{display:none}
+  .spatial-view-picker{display:flex;flex-wrap:wrap;align-items:center;gap:3px;width:max-content;max-width:100%;min-inline-size:0;margin:0;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+  .spatial-view-picker legend,.spatial-view-picker input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .spatial-view-picker label{position:relative;cursor:pointer}
+  .spatial-view-picker span{display:flex;align-items:center;min-height:36px;padding:0 12px;border-radius:5px;color:var(--ink-soft);font-size:13px;font-weight:700;white-space:nowrap}
+  .spatial-view-picker label:hover span{background:var(--none-bg)}
+  .spatial-view-picker input:checked + span{background:var(--map-accent);color:white}
+  .spatial-view-picker input:focus-visible + span{outline:2px solid var(--ink);outline-offset:2px}
   .spatial-field{display:grid;gap:4px;min-width:0;color:var(--ink-soft);font-size:12px;font-weight:600;word-break:keep-all}
   .spatial-field :is(select,input){width:100%;min-width:0;min-height:35px;padding:5px 8px;color:var(--ink);background:#f4f5f6;border:1px solid #cbd2db;border-radius:6px;font:inherit;font-size:13px;font-weight:500}
   .spatial-modes{display:flex;gap:2px 12px;flex-wrap:wrap}
@@ -619,8 +626,11 @@
   .spatial-legend{display:flex;flex-wrap:wrap;gap:3px 10px;list-style:none;padding:0;margin:0;color:var(--ink-soft);font-size:11px}
   .spatial-legend li{display:flex;align-items:center;gap:4px;white-space:nowrap}
   .spatial-legend i{display:inline-block;width:10px;height:10px;flex:none;background:var(--swatch);border:1px solid #0003;border-radius:2px}
-  .spatial-legend i.circle,.spatial-legend i.halo{border-radius:50%}
-  .spatial-legend i.halo{opacity:.55}
+  .spatial-legend i.circle{border-radius:50%}
+  .spatial-legend i.halo{border-radius:50%;opacity:.55}
+  .spatial-legend i.ramp{width:68px}
+  .spatial-grid-count{display:grid;place-items:center;color:#241c18;font:700 11px var(--sans);font-variant-numeric:tabular-nums;text-shadow:0 0 2px white,0 0 3px white,0 0 4px white;pointer-events:none}
+  #mapView path.spatial-grid-cell:focus-visible{outline:none;stroke:#201a17;stroke-width:3}
   .spatial-legend i.outline{background:none;border:2px dashed var(--swatch)}
   .spatial-legend i.boundary{height:0;width:14px;background:none;border:0;border-radius:0;border-top:2px dashed var(--swatch)}
   .spatial-apt-marker button{width:100%;height:100%;padding:0;pointer-events:auto;cursor:pointer;border:2px solid white;border-radius:50%;background:#08796ee8;color:#fff;font:700 11px var(--sans);box-shadow:0 1px 4px #15263b50;text-align:center}

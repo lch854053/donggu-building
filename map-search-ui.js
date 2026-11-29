@@ -1,9 +1,9 @@
-import {ageOptions, contextColor, floorOptions, hasMapGeometry, mapModes, mapSources, mapStyle, matchColors,
+import {ageOptions, contextColor, floorOptions, hasMapGeometry, mapModes, mapStyle, matchColors,
   matchesMapBuilding, parcelDong, parcelKey, presets, sampleMapRows, summarizeMapBuildings, unpackMapBuildings} from './map-search-data.js';
 import {referencePoint} from './map-area-data.js';
-import {loadVacantList, vacantSnapshot} from './vacant-source.js';
-import {aptManagementTypes, mapApprovalYear, mapHouseholds, mapThemeInfo, mapViewZoom,
-  matchesMapApartment, matchesMapAreaBand, matchesMapYear, placePresets, vacancyDensity, vacancyGrade, vacancyGrades, visibleHouseholdMarkers} from './map-theme-data.js';
+import {apartmentDecades, mapApprovalYear, mapHouseholds, mapThemeInfo, mapViewZoom,
+  matchesMapApartment, matchesMapAreaBand, matchesMapYear, vacancyGrade, vacancyGrades, visibleHouseholdMarkers} from './map-theme-data.js';
+import {colorHouseholdHeat, gridBands, gridSize, heatColors, heatRadius, householdHeat, vacancyGrid} from './map-density.js';
 
 const count = new Intl.NumberFormat('ko-KR');
 const decimal = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 1});
@@ -51,6 +51,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
   map.setView(center, zoom);
   map.on('click', closeDetail);
   const background = L.layerGroup().addTo(map), foreground = L.layerGroup().addTo(map), symbols = L.layerGroup().addTo(map);
+  const densityLayer = L.layerGroup().addTo(map), gridLabels = L.layerGroup().addTo(map);
   map.createPane('spatial-density').style.zIndex = 365;
   map.createPane('spatial-context').style.zIndex = 390;
   map.createPane('spatial-boundary').style.zIndex = 445;
@@ -59,15 +60,17 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
   const read = cacheJson();
   const placeRequests = new Map();
   const householdLayers = new Map();
-  let boundaries, boundaryLayer, mapping, buildingRequest, buildingMeta, vacantDates = [], result;
-  let theme, mode = 'purpose', request = 0, paint = 0, moveTimer;
+  let boundaries, boundaryLayer, mapping, buildingRequest, buildingMeta, result;
+  let theme, mode = 'purpose', request = 0, paint = 0, moveTimer, drawnDensity;
   const state = Object.fromEntries(Object.keys(mapThemeInfo).map(key => [key, {dong:'', result:null, preset:'', page:0, hint:''}]));
   const gradeColors = new Map(vacancyGrades);
   const drawStatus = find('#map-search-viewport'), caption = find('#map-search-caption'), legend = find('#mapLegend');
+  const supplement = find('.spatial-supplement');
+  const densityOn = () => theme !== 'cond' && Boolean(find(`[name="${theme}-view"][value="density"]:checked`));
   const grades = () => Array.from(form.querySelectorAll('[name="grade"]:checked'), input => input.value);
   const filterFields = {
     cond:['purpose','structure','approvalYear','age','floors','areaBand','minArea','maxArea'],
-    apt:['name','households','completionYear','kind','management'], vacant:[],
+    apt:['name','households','completionYear','kind'], vacant:[],
   };
 
   function addOptions(name, choices) {
@@ -81,7 +84,9 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     const custom = theme === 'cond' && fields.areaBand.value === 'custom';
     find('#map-area-range').hidden = !custom;
     fields.minArea.disabled = fields.maxArea.disabled = !custom;
-    for (const group of panel.querySelectorAll('[data-display]')) group.hidden = group.dataset.display !== theme;
+    for (const group of panel.querySelectorAll('[data-display]')) group.hidden = group.dataset.display !== theme || densityOn();
+    for (const group of panel.querySelectorAll('[data-view]')) group.hidden = group.dataset.view !== theme;
+    supplement.hidden = theme !== 'cond';
     find('#map-search-actions').hidden = theme === 'vacant';
     for (const item of find('#map-search-presets').children) item.setAttribute('aria-pressed', String(item.dataset.preset === state[theme].preset));
   }
@@ -123,7 +128,8 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
   function renderPresets() {
     const container = find('#map-search-presets');
     container.replaceChildren();
-    for (const [key, title, description, values, path] of (theme === 'cond' ? presets : placePresets[theme])) {
+    if (theme !== 'cond') return;
+    for (const [key, title, description, values, path] of presets) {
       const preset = button(null, 'spatial-preset');
       preset.dataset.preset = key;
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -132,11 +138,8 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
       const text = el('span'); text.append(el('b', title), el('small', description)); preset.append(svg, text);
       preset.onclick = () => {
         for (const name of filterFields[theme]) fields[name].value = values[name] ?? '';
-        if (theme === 'cond') {
-          fields.areaBand.value = values.minArea ? 'custom' : '';
-          find('.spatial-extra-filter').open = Boolean(values.age);
-        }
-        if (theme === 'vacant') for (const input of form.querySelectorAll('[name="grade"]')) input.checked = values.grades.includes(input.value);
+        fields.areaBand.value = values.minArea ? 'custom' : '';
+        find('.spatial-extra-filter').open = Boolean(values.age);
         state[theme].preset = key;
         syncFields();
         if (form.reportValidity()) search();
@@ -162,21 +165,18 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     return placeRequests.get(source);
   }
   async function readPlaces(source) {
-    const [publication, management] = await Promise.all([read(source === 'apt' ? '/apt_geo.json' : '/vacant_geo.json'),
-      source === 'apt' ? read('/aptlist_donggu.json').then(aptManagementTypes).catch(() => new Map()) : null]);
+    const publication = await read(source === 'apt' ? '/apt_geo.json' : '/vacant_geo.json');
     if (!Array.isArray(publication)) throw new Error('지도 자료 형식 오류');
     const rows = publication.map((row, i) => {
       const point = hasMapGeometry(row.geometry) ? referencePoint(row.geometry) : null;
       const region = point ? locatePoint(point) : '';
       const polygonBounds = point && row.geometry.type !== 'Point' ? L.geoJSON(row.geometry).getBounds() : null;
       return {...row, id:`${source}:${i}`, src:source, point, polygonBounds, hdong:row.hdong || parcelDong(parcelKey(row.pnu), mapping, [region]) || region,
-        ...(source === 'apt' ? {management:management.get(row.kaptCode) || '', hhld:mapHouseholds(row.hhld)} : {grade:vacancyGrade(row.grade)})};
+        ...(source === 'apt' ? {hhld:mapHouseholds(row.hhld)} : {grade:vacancyGrade(row.grade)})};
     });
     if (source === 'apt') {
-      addYears('completionYear', rows);
-      for (const field of ['kind','management']) addOptions(field, uniqueNames(rows.map(row => row[field])).map(name => [name, name]));
-    } else {
-      await loadVacantList().then(rows => { vacantDates = vacantSnapshot(rows).dates; }).catch(() => {});
+      addOptions('completionYear', apartmentDecades(rows));
+      addOptions('kind', uniqueNames(rows.map(row => row.kind)).map(name => [name, name]));
     }
     return rows;
   }
@@ -209,6 +209,9 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
   }
   find('#spatial-show-boundary').onchange = () => { updateBoundary(); renderLegend(); };
   for (const name of ['apt-bubbles','vacant-markers','vacant-density']) find(`#spatial-${name}`).onchange = applyMode;
+  for (const input of panel.querySelectorAll('[data-view] input')) input.onchange = () => {
+    closeDetail(); map.closePopup(); syncFields(); applyMode();
+  };
 
   form.onchange = ({target}) => {
     if (target.name !== 'dong') state[theme].preset = '';
@@ -239,11 +242,9 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     const region = val('dong'), selectedGrades = grades();
     const aptFilters = Object.fromEntries(filterFields.apt.map(name => [name,val(name)]));
     const descriptions = [region || '동구 전체'];
-    for (const field of filterFields[source]) if (val(field) && fields[field].selectedOptions && val(field) !== 'custom') descriptions.push(fields[field].selectedOptions[0].textContent);
+    for (const field of filterFields.cond) if (source === 'cond' && val(field) && fields[field].selectedOptions && val(field) !== 'custom') descriptions.push(fields[field].selectedOptions[0].textContent);
     if (source === 'cond' && filters.minArea != null) descriptions.push(`연면적 ${count.format(filters.minArea)}㎡ 이상`);
     if (source === 'cond' && filters.maxArea != null) descriptions.push(`연면적 ${count.format(filters.maxArea)}㎡ 이하`);
-    if (source === 'apt' && aptFilters.name.trim()) descriptions.push(`단지명: ${aptFilters.name.trim()}`);
-    if (source === 'vacant') descriptions.push(selectedGrades.length === vacancyGrades.length ? '전체 등급' : selectedGrades.join('·') || '선택 등급 없음');
     const id = ++request;
     setBusy(true);
     hint.textContent = '검색 자료를 불러오는 중입니다.';
@@ -260,7 +261,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
       closeDetail(); map.closePopup();
       if (fit && panel.offsetWidth) fitRegion();
       renderResults(); applyMode();
-      hint.textContent = themeState.hint = matches.length ? `검색 결과 ${count.format(matches.length)}건` : '조건과 일치하는 결과가 없습니다.';
+      hint.textContent = themeState.hint = matches.length ? (source === 'cond' ? `검색 결과 ${count.format(matches.length)}건` : '') : '조건과 일치하는 자료가 없습니다.';
     } catch (error) {
       if (id === request) hint.textContent = '지도 자료를 불러오지 못했습니다. 검색하거나 지도 메뉴를 다시 선택해 주세요.';
       console.error('[spatial search]', error);
@@ -280,6 +281,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
 
   const format = (value, unit) => value == null ? '—' : `${decimal.format(value)}${unit}`;
   function renderResults() {
+    if (theme !== 'cond') return;
     const query = find('#map-search-query'), metrics = find('#map-search-metrics'), distribution = find('#map-search-distribution');
     const list = find('#map-search-list'), source = find('#map-search-source');
     if (!result) {
@@ -287,17 +289,15 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
       for (const item of [metrics, distribution, list, source]) { item.hidden = true; item.replaceChildren(); }
       return;
     }
-    const {matches, source:sourceKey, descriptions} = result;
-    const hasBuildings = sourceKey === 'cond';
-    const stats = hasBuildings ? summarizeMapBuildings(matches) : null;
+    const {matches, descriptions} = result;
+    const stats = summarizeMapBuildings(matches);
     const located = matches.filter(row => row.point).length;
     query.textContent = `${descriptions.join(' · ')}${matches.length ? '' : ' · 일치하는 결과 없음'}`;
     const summary = el('dl', null, 'spatial-metrics');
     const items = [
-      ...(hasBuildings ? [['검색 건축물', `${count.format(stats.count)}동`],
-        ['평균 경과연수', format(stats.averageAge, '년'), `사용승인일 확인 ${count.format(stats.ageCount)}동`],
-        ['평균 지상층수', format(stats.averageFloors, '층'), `층수 확인 ${count.format(stats.floorCount)}동`]] : []),
-      ...(!hasBuildings ? [[`검색 ${mapSources[sourceKey]}`, `${count.format(matches.length)}${sourceKey === 'apt' ? '건' : '개소'}`]] : []),
+      ['검색 건축물', `${count.format(stats.count)}동`],
+      ['평균 경과연수', format(stats.averageAge, '년'), `사용승인일 확인 ${count.format(stats.ageCount)}동`],
+      ['평균 지상층수', format(stats.averageFloors, '층'), `층수 확인 ${count.format(stats.floorCount)}동`],
       ['지도 표시 가능률', format(matches.length ? located / matches.length * 100 : null, '%'), `위치 확인 ${count.format(located)} / 검색 ${count.format(matches.length)}건`],
     ];
     for (const [label, value, detail] of items) {
@@ -306,8 +306,8 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
       card.append(el('dt', label), dd); summary.append(card);
     }
     metrics.replaceChildren(summary); metrics.hidden = false;
-    distribution.hidden = !stats?.structures.length;
-    if (stats?.structures.length) {
+    distribution.hidden = !stats.structures.length;
+    if (stats.structures.length) {
       const chart = el('ul', null, 'spatial-bars');
       const max = stats.structures[0][1];
       for (const [label, n] of stats.structures) {
@@ -322,9 +322,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
       } else distribution.replaceChildren(heading, chart);
     }
     renderList(list);
-    source.textContent = [hasBuildings ? `건축HUB 표제부 ${buildingMeta.sourceDate} 조회 · 건물 윤곽 ${buildingMeta.footprintDate || '공개 자료 기준'}` : '',
-      sourceKey === 'apt' ? '공동주택 지도 자료 · 관리 유형은 K-APT에서 확인되는 단지에 한해 제공' : '',
-      sourceKey === 'vacant' ? `빈집 지도 자료 (위치 자료에 포함된 개소만 집계${vacantDates.length === 1 ? ` · 공개 목록 ${vacantDates[0]} 기준` : ''})` : '',
+    source.textContent = [`건축HUB 표제부 ${buildingMeta.sourceDate} 조회 · 건물 윤곽 ${buildingMeta.footprintDate || '공개 자료 기준'}`,
       result.region ? '행정동 미확인 자료는 동구 전체에서 확인할 수 있습니다.' : ''].filter(Boolean).join(' / ');
     source.hidden = false;
   }
@@ -366,15 +364,19 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
 
   function renderLegend(style = mapStyle(mode, result?.source === 'cond' ? result.matches : [])) {
     if (!theme) return;
-    const modeLabel = theme === 'cond' ? mapModes[mode] : theme === 'apt' ? '단지 필지 · 세대수' : '등급별 표시';
+    const density = densityOn();
+    const modeLabel = theme === 'cond' ? mapModes[mode] : theme === 'apt' ? (density ? '세대수 히트맵' : '단지 필지 · 세대수') : (density ? '빈집 격자 지도' : '등급별 표시');
     caption.textContent = `${result?.region || '동구 전체'} · ${modeLabel}`;
     const entries = theme === 'cond' ? [
       ...(mode === 'match' ? [['건축물 · 일치',matchColors.cond]] : style.legend),
       ...(result && result.scope.length > result.matches.length ? [['건축물 · 불일치',contextColor]] : []),
-    ] : theme === 'apt' ? [['단지 필지',matchColors.apt,'outline'], ...(find('#spatial-apt-bubbles').checked ? [['원 크기: 세대수',matchColors.apt,'circle']] : [])] : [
-      ...vacancyGrades.map(([label,color]) => [label,color,'circle']),
-      ...(find('#spatial-vacant-density').checked ? [['밀집지역 · 약 250m 격자 내 4개소 이상','#d8a151','halo']] : []),
-    ];
+    ] : theme === 'apt' ? [['단지 필지',matchColors.apt,'outline'], ...(density ?
+      [['낮은 밀집도 → 높은 밀집도',`linear-gradient(to right, ${heatColors.join(',')})`,'ramp']] :
+      find('#spatial-apt-bubbles').checked ? [['원 크기: 세대수',matchColors.apt,'circle']] : [])] : density ?
+      gridBands.map(([,label,color]) => [label,color]) : [
+        ...vacancyGrades.map(([label,color]) => [label,color,'circle']),
+        ...(find('#spatial-vacant-density').checked ? [['밀집지역 · 약 250m 격자 내 4개소 이상','#d8a151','halo']] : []),
+      ];
     if (find('#spatial-show-boundary').checked && boundaryLayer) entries.push(['행정동 경계','#405b72','boundary']);
     legend.replaceChildren(...entries.map(([label, color, shape]) => {
       const item = el('li'), swatch = el('i',null,shape);
@@ -391,16 +393,67 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     drawMap(style);
   }
 
+  function clearDensity() {
+    drawnDensity = null;
+    densityLayer.clearLayers(); gridLabels.clearLayers();
+  }
+
+  function drawDensity(active) {
+    if (!active) { if (drawnDensity) clearDensity(); return; }
+    if (drawnDensity !== result) {
+      clearDensity(); drawnDensity = result;
+      if (theme === 'apt') {
+        if (result.heat === undefined) {
+          const heat = householdHeat(result.matches);
+          result.heat = null;
+          if (heat) {
+            const canvas = el('canvas');
+            canvas.width = heat.width; canvas.height = heat.height;
+            const ctx = canvas.getContext('2d'), image = ctx.createImageData(heat.width, heat.height);
+            colorHouseholdHeat(heat.values, image.data);
+            ctx.putImageData(image, 0, 0);
+            result.heat = {src:canvas.toDataURL(), bounds:heat.bounds};
+          }
+        }
+        if (result.heat) L.imageOverlay(result.heat.src, result.heat.bounds,
+          {pane:'spatial-density', alt:'공동주택 세대수 가중 밀집도', className:'spatial-household-heat'}).addTo(densityLayer);
+      } else {
+        result.grid ??= vacancyGrid(result.matches);
+        for (const cell of result.grid) {
+          const color = gridBands.find(([upper]) => cell.count <= upper)[2];
+          const text = `이 격자의 빈집 ${count.format(cell.count)}개소`;
+          const layer = L.rectangle(cell.bounds,{pane:'spatial-density',className:'spatial-grid-cell', color:'#954929', weight:1,
+            opacity:.8, fillColor:color, fillOpacity:.73}).bindPopup(el('strong',text)).addTo(densityLayer);
+          const path = layer.getElement();
+          if (path) {
+            path.setAttribute('tabindex','0'); path.setAttribute('role','button'); path.setAttribute('aria-label',text);
+            path.addEventListener('keydown', event => {
+              if (event.key === 'Enter' || event.key === ' ') { L.DomEvent.stop(event); layer.openPopup(); }
+            });
+          }
+          L.marker(layer.getBounds().getCenter(), {interactive:false,keyboard:false,
+            icon:L.divIcon({className:'spatial-grid-count',html:el('span', count.format(cell.count)),iconSize:[22,20]})}).addTo(gridLabels);
+        }
+      }
+    }
+    if (theme === 'vacant') {
+      if (map.getZoom() >= 14) gridLabels.addTo(map);
+      else gridLabels.remove();
+    }
+  }
+
   async function drawMap(style) {
     const token = ++paint;
     if (!result) { drawStatus.textContent = ''; return; }
+    const density = densityOn(), grid = density && theme === 'vacant';
+    drawDensity(density);
     const {scope, matches, matchIds} = result;
     const view = map.getBounds().pad(.06);
     const inView = row => row.point && (view.contains([row.point[1], row.point[0]]) || (row.polygonBounds && view.intersects(row.polygonBounds)));
     const visibleMatches = matches.filter(inView);
     const visibleContext = scope.filter(row => row.src === 'cond' && !matchIds.has(row.id) && inView(row));
     const shownMatches = sampleMapRows(visibleMatches, VIEW_LIMIT);
-    const chosen = [...shownMatches, ...sampleMapRows(visibleContext, VIEW_LIMIT - shownMatches.length)];
+    const chosen = grid ? [] : [...shownMatches, ...sampleMapRows(visibleContext, VIEW_LIMIT - shownMatches.length)];
     const cells = [...new Set(chosen.filter(row => row.shape).map(row => row.cell))];
     const shapes = new Map();
     let errors = 0;
@@ -438,7 +491,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     }
     for (const row of chosen) {
       const match = matchIds.has(row.id);
-      if (row.src !== 'cond') { drawPlace(row); continue; }
+      if (row.src !== 'cond') { drawPlace(row, density); continue; }
       const feature = row.shape && shapes.get(row.shape);
       if (feature && parcelKey(feature.properties.pnu) === row.pnu) { draw(row, feature.geometry, match); continue; }
       if (!points.has(row.pnu)) points.set(row.pnu, {row, matches:[]});
@@ -446,7 +499,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     }
     for (const {row, matches: sameParcel} of points.values()) draw(sameParcel[0] || row, null, Boolean(sameParcel.length), sameParcel.length ? sameParcel : null);
     if (theme === 'apt') {
-      const markerRows = find('#spatial-apt-bubbles').checked ? chosen : chosen.filter(row => !row.polygonBounds);
+      const markerRows = density ? [] : find('#spatial-apt-bubbles').checked ? chosen : chosen.filter(row => !row.polygonBounds);
       const markers = visibleHouseholdMarkers(markerRows, ([x,y]) => map.latLngToContainerPoint([y,x]));
       const visible = new Set(markers.map(({row}) => row.id));
       for (const [id, layer] of householdLayers) if (!visible.has(id)) {
@@ -456,20 +509,25 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
       // Preserve existing nodes when panning to avoid replacing the focused or pressed button.
       for (const marker of markers) if (!householdLayers.has(marker.row.id)) drawHouseholdMarker(marker);
     }
+    if (density) {
+      drawStatus.textContent = grid ? `약 ${gridSize}m × ${gridSize}m · 선택한 등급의 빈집을 격자별로 집계합니다. ${result.grid.length ? '격자를 누르면 개소수를 확인할 수 있습니다.' : '표시할 격자가 없습니다.'}` :
+        `조건에 맞는 단지의 확인된 세대수를 기준으로, 약 ${heatRadius}m 반경 안에서 가까울수록 더 크게 반영합니다. 색은 실제 세대수 합계가 아닙니다.${result.heat ? '' : ' 표시할 위치·세대수 자료가 없습니다.'}`;
+      return;
+    }
     if (theme === 'vacant' && find('#spatial-vacant-density').checked) {
-      result.density ??= vacancyDensity(matches);
-      for (const {point:[x,y], radius} of result.density) L.circle([y,x], {pane:'spatial-density', radius, interactive:false,
-        stroke:false, fillColor:'#d99e45', fillOpacity:.22}).addTo(background);
+      result.grid ??= vacancyGrid(matches);
+      for (const {centroid, count:n} of result.grid) if (n >= 4) L.circle(centroid,
+        {pane:'spatial-density', radius:Math.min(170,45+n*6), interactive:false, stroke:false, fillColor:'#d99e45', fillOpacity:.22}).addTo(background);
     }
     drawStatus.textContent = [
-      `현재 화면 일치 ${count.format(Math.min(visibleMatches.length, VIEW_LIMIT))}건`,
+      ...(theme === 'cond' ? [`현재 화면 일치 ${count.format(shownMatches.length)}건`] : []),
       ...(visibleMatches.length + visibleContext.length > VIEW_LIMIT ? ['표시 한도 적용 · 더 자세히 보려면 지도를 확대하세요'] : []),
       ...(errors ? ['일부 윤곽을 대표점으로 표시했습니다'] : []),
       ...(theme === 'cond' ? ['윤곽을 구분할 수 없는 건축물은 지번 대표점으로 표시합니다'] : theme === 'apt' ?
         ['필지와 확인된 세대수를 표시합니다. 원이 겹치면 큰 단지부터 표시합니다'] : ['빈집 필지와 등급별 대표점을 표시합니다']),
     ].join(' · ');
   }
-  function drawPlace(row) {
+  function drawPlace(row, density) {
     const apt = row.src === 'apt';
     const color = apt ? matchColors.apt : gradeColors.get(row.grade);
     const latlng = [row.point[1],row.point[0]];
@@ -479,7 +537,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
     });
     if (row.polygonBounds) {
       select(L.geoJSON(row.geometry,{renderer, bubblingMouseEvents:false,
-        style:{renderer, color, weight:apt ? 2 : 1.6, dashArray:apt ? '5 4' : null, fillColor:color, fillOpacity:apt ? .22 : .49}})).addTo(foreground);
+        style:{renderer, color, opacity:density ? .68 : 1, weight:density ? 1 : apt ? 2 : 1.6, dashArray:apt ? '5 4' : null, fillColor:color, fillOpacity:density ? 0 : apt ? .22 : .49}})).addTo(foreground);
     }
     if (!apt && (find('#spatial-vacant-markers').checked || !row.polygonBounds)) select(L.circleMarker(latlng,
       {renderer, radius:5.5, color:'#fff', weight:1.6, fillColor:color, fillOpacity:1,bubblingMouseEvents:false})).addTo(symbols);
@@ -498,7 +556,7 @@ export function mountSpatialSearch(panel, {L, center, zoom, showDetail, closeDet
 
   function clearLayers() {
     background.clearLayers(); foreground.clearLayers(); symbols.clearLayers();
-    householdLayers.clear();
+    householdLayers.clear(); clearDensity();
   }
   function selectTheme(source) {
     if (source !== theme) {
