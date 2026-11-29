@@ -685,9 +685,6 @@
   .st-permit-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 20px;margin:10px 0 12px;padding:0;list-style:none;color:var(--ink);font-size:12px}
   .st-permit-legend li{display:flex;align-items:center;gap:6px}
   .st-permit-legend span{width:9px;height:9px;border-radius:50%}
-  .st-permit-values{margin-top:8px;font-size:12px;color:var(--ink-soft)}
-  .st-permit-values summary{width:fit-content;padding:5px 0;cursor:pointer}
-  .st-permit-values summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   .st-permits .btn{margin-top:8px}
   @media(max-width:640px){
     .st-permit-bar span{display:none}
