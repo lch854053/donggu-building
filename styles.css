@@ -107,7 +107,7 @@
   #pp-panel .pp-date-warning{margin:8px 0 0;font-size:12px;color:var(--err)}
   .pp-pager{margin-top:12px;align-items:center}
   .pp-map-count{text-align:center;font-weight:600}
-  @media(max-width:520px){.pp-project-head{flex-wrap:wrap}.pp-timeline{--pp-dot:20px}.pp-metric-period{word-break:keep-all}}
+  @media(max-width:520px){.pp-controls h3{flex-basis:100%}.pp-project-head{flex-wrap:wrap}.pp-timeline{--pp-dot:20px}.pp-metric-period{word-break:keep-all}}
   .permit-plot{position:relative}
   .permit-point{cursor:help;stroke-width:2}
   .permit-point:hover,.permit-point:focus{r:6px}

@@ -17,6 +17,17 @@ export function projectStage(project) {
   return projectStages.findLast(({ key }) => project[key]);
 }
 
+export function sortProjectsByArea(projects, order) {
+  if (order !== 'area-asc' && order !== 'area-desc') return projects;
+  const direction = order === 'area-asc' ? 1 : -1;
+  const hasArea = ({ area }) => Number.isFinite(area) && area > 0;
+  return [...projects].sort((a, b) => {
+    // Missing areas go last in both directions. Stable sort preserves the recent order on ties.
+    const aKnown = hasArea(a), bKnown = hasArea(b);
+    return aKnown && bKnown ? direction * (a.area - b.area) : Number(bKnown) - Number(aKnown);
+  });
+}
+
 export function projectSummary(projects, yearStart) {
   const counts = { permit: 0, start: 0, approval: 0 };
   for (const project of projects) {

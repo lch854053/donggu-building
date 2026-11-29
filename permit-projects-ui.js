@@ -1,4 +1,4 @@
-import { permitProjectPeriod, projectSummary, projectStage, projectStages } from './permit-projects.js';
+import { permitProjectPeriod, projectSummary, projectStage, projectStages, sortProjectsByArea } from './permit-projects.js?v=2';
 import { createPermitMap } from './permit-map-ui.js?v=3';
 
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 4 });
@@ -23,8 +23,9 @@ function projectCard(project) {
   const header = element('div', null, 'pp-project-head');
   const details = element('div');
   details.append(element('h4', project.name || project.address || '소재지 미확인'));
-  const meta = [project.name && (project.address || '소재지 미확인'), project.use, project.area && `연면적 ${number.format(project.area)}㎡`].filter(Boolean);
-  if (meta.length) details.append(element('p', meta.join(' · ')));
+  const meta = [project.name && (project.address || '소재지 미확인'), project.use,
+    project.area ? `연면적 ${number.format(project.area)}㎡` : '연면적 미확인'].filter(Boolean);
+  details.append(element('p', meta.join(' · ')));
   header.append(details, element('span', state.badge, `pp-badge pp-${state.key}`));
   const timeline = element('ol', null, 'pp-timeline');
   timeline.setAttribute('aria-label', '건축 인허가 단계');
@@ -69,10 +70,12 @@ function renderProjects(el, projects, period) {
     return card;
   }));
   const filter = el('filter');
+  const sort = el('sort');
   let page = 1;
   function renderList() {
     const selection = filter.value;
-    const rows = selection ? projects.filter(project => projectStage(project).key === selection) : projects;
+    const filtered = selection ? projects.filter(project => projectStage(project).key === selection) : projects;
+    const rows = sortProjectsByArea(filtered, sort.value);
     const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
     el('list-count').textContent = `${from} 이후 허가 또는 ${year}년 사용승인 · ${number.format(rows.length)}건`;
     const cards = rows.slice((page - 1) * pageSize, page * pageSize).map(projectCard);
@@ -82,7 +85,7 @@ function renderProjects(el, projects, period) {
     el('next').disabled = page === pageCount;
     el('page').textContent = `${page} / ${pageCount}`;
   }
-  filter.addEventListener('change', () => { page = 1; renderList(); });
+  for (const control of [filter, sort]) control.addEventListener('change', () => { page = 1; renderList(); });
   el('prev').addEventListener('click', () => { page--; renderList(); });
   el('next').addEventListener('click', () => { page++; renderList(); });
   renderList();
