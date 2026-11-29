@@ -10,6 +10,7 @@ import { fetchWithTimeout } from "./proxy.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { collectPermitDong } from "../../permit-trends.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const HJ_PATH = join(__dirname, "..", "..", "haengjeong.json");
@@ -119,29 +120,22 @@ function normalizeOdcloudRow(row) {
   };
 }
 
-async function fetchAllOdcloudData(serviceKey) {
-  const all = [];
-  let page = 1;
-  while (true) {
+async function fetchAllOdcloudData(serviceKey, request = fetchWithTimeout) {
+  return collectPermitDong(async page => {
     const url = `${BASE}?page=${page}&perPage=${PER_PAGE}&serviceKey=${encodeURIComponent(serviceKey)}`;
-    const r = await fetchWithTimeout(url, { timeout: FETCH_TIMEOUT_MS });
-    const text = await r.text();
+    let r;
+    try { r = await request(url, { timeout: FETCH_TIMEOUT_MS }); }
+    catch { throw new Error("건축허가현황 연결 오류"); }
+    if (!r.ok) throw new Error(`건축허가현황 HTTP ${r.status}`);
     let data;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      throw new Error(`odcloud 응답 파싱 실패: ${text.slice(0, 120)}`);
-    }
-    if (data?.errMsg || data?.returnAuthMsg) {
-      throw new Error(`odcloud 인증/한도 오류: ${data.errMsg || data.returnAuthMsg}`);
-    }
-    const rows = Array.isArray(data?.data) ? data.data : [];
-    all.push(...rows);
-    const total = Number(data?.totalCount || 0);
-    if (rows.length < PER_PAGE || all.length >= total) break;
-    page++;
-  }
-  return all;
+    try { data = await r.json(); }
+    catch { throw new Error("건축허가현황 응답 파싱 실패"); }
+    return { items: data?.data, totalCount: data?.totalCount };
+  }, 20);
+}
+
+export async function fetchOdcloudBuildingPermits(serviceKey, request) {
+  return (await fetchAllOdcloudData(serviceKey, request)).map(normalizeOdcloudRow);
 }
 
 // params: { sigunguCd, bjdongCd, platGbCd, bun, ji }

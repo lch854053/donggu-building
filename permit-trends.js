@@ -40,6 +40,12 @@ export function filterPermitPublication(data, start, end) {
   return data.events.filter(row => row.day >= start && row.day <= end);
 }
 
+export function permitTrendMonths(events, stages) {
+  const labels = new Set(stages.map(([stage]) => stage));
+  // The run date is not the upstream coverage date. Use records before the dong filter.
+  return [...new Set(events.filter(row => labels.has(row.stage)).map(row => Number(row.day.slice(5, 7))))].sort((a, b) => a - b);
+}
+
 export function permitDate(raw) {
   const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(raw ?? '').trim());
   if (!m || Number(m[1]) < 1900) return '';

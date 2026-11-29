@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.fullscreen/2.4.0/Control.FullScreen.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
 <div class="wrap">
@@ -691,7 +691,7 @@
 
 <script src="transform.js"></script>
 <script src="app-api.js"></script>
-<script type="module" src="permit-trends-ui.js?v=10"></script>
+<script type="module" src="permit-trends-ui.js?v=12"></script>
 <script>
 /* ============================================================
    1. 앱 로직 (순수 변환은 transform.js, API 데이터 레이어는 app-api.js)
@@ -1961,34 +1961,70 @@ function renderLda(d){
   ], rows);
 }
 
-/* ---- 이력 (건축인허가 기본개요 = 건축허가→착공→사용승인 생애주기) + 유지점검 정기점검이력 ---- */
-// 인허가는 /api/archpms, 유지점검은 /api/building?op=getMaintenanceHistory(MtnChkHubService).
-// 유지점검 대상 건축물이 드물어 별도 탭으로 두지 않고 이력 아래 섹션으로 표시한다.
-// 둘 다 필지 단위로 D_CACHE 캐시(검색마다 초기화). 두 조회는 병렬 호출.
+/* ---- 필지별 건축·주택 인허가와 유지점검 이력 ---- */
 async function loadHistory(panel){
-  let hist = D_CACHE["hist"], mchk = D_CACHE["mchk"];
-  if(!hist || !mchk){
-    panel.innerHTML = `<div class="d-panel-hint">이력 불러오는 중…</div>`;
-    const [archRes, mchkRes] = await Promise.all([
-      api("archpms", {
-        op:"getApBasisOulnInfo",
-        sigunguCd:D_CAND.sigunguCd, bjdongCd:D_CAND.bjdongCd,
-        platGbCd:D_CAND.platGbCd||"", bun:D_CAND.bun, ji:D_CAND.ji
-      }),
-      fetchOpAll("getMaintenanceHistory", D_CAND),
-    ]);
-    if(!hist){
-      if(!archRes.ok){ panel.innerHTML = `<div class="d-panel-hint err">${esc(archRes.status?`서버 오류 ${archRes.status}`:(archRes.error||"오류"))}</div>`; return; }
-      if(archRes.data.error){ panel.innerHTML = `<div class="d-panel-hint err">${esc(archRes.data.error)}</div>`; return; }
-      hist = Array.isArray(archRes.data.items) ? archRes.data.items : [];
-      D_CACHE["hist"] = hist;
-    }
-    if(!mchk){
-      mchk = mchkRes.error ? { error:mchkRes.error } : { items:mchkRes.items };
-      D_CACHE["mchk"] = mchk;
-    }
+  const p = D_CAND;
+  if(!p) return;
+  const tabs = panel.previousElementSibling;
+  const loading = document.createElement("div");
+  loading.className = "d-panel-hint";
+  loading.textContent = "이력 불러오는 중…";
+  panel.replaceChildren(loading);
+  const [arch, mchk, housing] = await Promise.allSettled([
+    D_CACHE.hist || api("archpms", {
+      op:"getApBasisOulnInfo", sigunguCd:p.sigunguCd, bjdongCd:p.bjdongCd,
+      platGbCd:p.platGbCd||"", bun:p.bun, ji:p.ji
+    }).then(r=>{
+      if(!r.ok || r.data?.error || !Array.isArray(r.data?.items)) throw new Error(r.data?.error || (r.status ? `서버 오류 ${r.status}` : "조회 오류"));
+      return r.data.items;
+    }),
+    D_CACHE.mchk || fetchOpAll("getMaintenanceHistory", p),
+    D_CACHE.housingHistory || loadParcelHousingHistory(p),
+  ]);
+  if(D_CAND !== p) return;
+  if(arch.status === "fulfilled") D_CACHE.hist = arch.value;
+  if(mchk.status === "fulfilled" && !mchk.value.error) D_CACHE.mchk = mchk.value;
+  if(housing.status === "fulfilled" && !housing.value.basisUnavailable && !housing.value.actionsUnavailable) {
+    D_CACHE.housingHistory = housing.value;
   }
-  panel.innerHTML = renderHistory(hist) + renderMtnChkSection(mchk);
+  if(!panel.isConnected || !panel.contains(loading) || !tabs?.querySelector('[data-tab="hist"].active')) return;
+  panel.innerHTML = `<div class="d-sec-title">건축 인허가</div>`
+    + (arch.status === "fulfilled" ? renderHistory(arch.value) : historyError(arch.reason?.message || "건축 인허가 이력을 조회하지 못했습니다."))
+    + renderHousingHistory(housing.value)
+    + renderMtnChkSection(mchk.value || { error:"정기점검 이력을 조회하지 못했습니다." });
+}
+
+async function loadParcelHousingHistory(p){
+  const { loadHousingPermitHistory } = await import("./permit-housing-actions.js?v=1");
+  const end = new Intl.DateTimeFormat("sv-SE", { timeZone:"Asia/Seoul" }).format(new Date());
+  return loadHousingPermitHistory(p, async (op, query, pageNo)=>{
+    const r = await api("hspms", { op, sigunguCd:query.sigunguCd, bjdongCd:query.bjdongCd,
+      platGbCd:query.platGbCd, bun:query.bun, ji:query.ji, numOfRows:100, pageNo });
+    if(!r.ok || r.data?.error) throw new Error("주택 인허가 자료 요청 실패");
+    return r.data;
+  }, end);
+}
+
+function historyError(text){ return `<div class="d-panel-hint err">${esc(text)}</div>`; }
+
+function renderHousingHistory(data){
+  const title = `<div class="d-sec-title">주택 인허가</div>`;
+  if(!data) return title + historyError("주택 인허가 이력을 조회하지 못했습니다.");
+  const { events, references, basisUnavailable, actionsUnavailable } = data;
+  let text = title + `<div class="d-panel-hint">필지 기준 · 기존 단지의 시설 변경도 포함합니다.</div>`;
+  if(basisUnavailable) text += historyError("승인·착공·사용검사 기록을 조회하지 못했습니다.");
+  if(actionsUnavailable) text += historyError("행위 내용을 조회하지 못했습니다.");
+  if(!events.length && !references.length) return text + (basisUnavailable || actionsUnavailable ? "" : `<div class="d-empty">주택 인허가 이력이 없습니다.</div>`);
+  const rows = [...events, ...references.map(ref=>({ stage:"참고 행위", ref }))];
+  return text + miniTable([
+    {h:"일자", f:r=>esc(r.day || "—")},
+    {h:"기록 종류", f:r=>esc(r.stage)},
+    {h:"행위 내용", f:r=>r.ref
+      ? `${esc(r.ref.detail)} <span class="atch sub">날짜 연결 미확인${r.ref.createdDay ? ` · 원본 생성일 ${esc(r.ref.createdDay)}` : ""}</span>`
+      : esc(r.actionDetail || (actionsUnavailable ? "행위 조회 실패" : "행위 미확인"))},
+    {h:"주용도", f:r=>esc(r.use || "—")},
+    {h:"대장 연면적", num:true, f:r=>histArea(r.area)},
+  ], rows);
 }
 
 // YYYYMMDD → YYYY.MM.DD. 빈값·전부0이면 "-"

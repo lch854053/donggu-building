@@ -39,18 +39,15 @@
   .permit-chart meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:4px}
   .permit-chart meter::-moz-meter-bar{background:var(--accent)}
   .permit-table{overflow:auto}
-  .permit-references{margin-top:4px;max-width:34ch;white-space:normal;line-height:1.5}
-  .permit-references summary{cursor:pointer;color:var(--accent)}
-  .permit-references ul{padding-inline-start:1.3em}
+  .permit-table td small{display:block;color:var(--ink-soft);white-space:normal}
+  .permit-table td.permit-action-note{color:var(--ink-soft);white-space:normal}
+  .permit-action-note ul{margin:4px 0 0;padding-inline-start:1.3em}
   .permit-table table{width:100%;min-width:630px}
   .permit-table a{color:var(--accent-deep)}
   .permit-panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .permit-panel h3{font-size:15px;font-weight:600;color:var(--ink)}
   .permit-summary .st-card{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 8px}
   .permit-summary .st-latest{overflow-wrap:anywhere}
-  .permit-summary .permit-change{font-family:var(--sans);font-size:12px;font-weight:500;color:var(--ink-soft)}
-  .permit-summary .permit-change{grid-column:1/-1;border-top:1px solid var(--line);padding-top:7px;margin-top:4px}
-  .permit-summary .permit-change.up{color:var(--ok)}.permit-summary .permit-change.down{color:var(--err)}
   .permit-section{border-top:1px solid var(--line);padding-block:18px;margin-top:8px}
   .permit-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
   .permit-chart{max-width:none}

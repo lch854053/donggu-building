@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unwrapGov } from '../api/_lib/govapi.js';
 import { housingPublication, permitEvents } from '../permit-trends.js';
-import { linkHousingActions } from '../scripts/permit-housing-actions.js';
+import { linkHousingActions, loadHousingPermitHistory } from '../permit-housing-actions.js';
 
 const parcel = { sigunguCd: '12210', bjdongCd: '10900', platGbCd: '0', bun: '1869', ji: '0000', platPlc: '동구 계림동 1869번지' };
 const dates = { apprvDay: '20260223', useInsptDay: '20260317' };
@@ -48,4 +48,27 @@ test('legacy housing publications retain all dated rows without claiming origina
   const old = { version: 1, events: ['사업계획 승인', '사업계획 승인', '착공', '사용검사'].map(stage => ({ day: '2026-02-23', stage })) };
   assert.deepEqual(housingPublication(old).events.map(r => r.stage), ['승인 기록', '승인 기록', '착공 기록', '사용검사 기록']);
   assert.equal(old.events[0].stage, '사업계획 승인');
+});
+
+test('parcel history reads all pages, normalizes the legacy district, and keeps unlinked actions undated', async () => {
+  const basic = [{ ...parcel, ...dates, mgmHsrgstPk: a }, { ...parcel, ...dates, mgmHsrgstPk: b, platGbCd: '1' }];
+  const acts = [{ ...parcel, sigunguCd: '29110', mgmHsrgstPk: a, actGbCdNm: '증설' },
+    { ...parcel, actGbCdNm: '비내력벽 철거', crtnDay: '20260223' }];
+  const result = await loadHousingPermitHistory({ ...parcel, sigunguCd: '29110' }, async (op, query, page) => {
+    assert.equal(query.bun, '1869');
+    return { items: [(op === 'getHpBasisOulnInfo' ? basic : acts)[page - 1]], totalCount: 2 };
+  }, '2026-11-29');
+  assert.deepEqual(result.events.map(r => [r.day, r.actionDetail]), [['2026-03-17', '증설'], ['2026-02-23', '증설']]);
+  assert.deepEqual(result.references, [{ address: parcel.platPlc, detail: '비내력벽 철거', createdDay: '2026-02-23' }]);
+});
+
+test('a failed action endpoint does not hide a parcel’s basic housing history', async () => {
+  const result = await loadHousingPermitHistory(parcel, async op => {
+    if (op === 'getHpActOulnInfo') throw new Error('HTTP 503');
+    return { items: [{ ...parcel, ...dates }], totalCount: 1 };
+  }, '2026-11-29');
+  assert.equal(result.basisUnavailable, false);
+  assert.equal(result.actionsUnavailable, true);
+  assert.equal(result.events.length, 2);
+  assert.ok(result.events.every(r => !r.actionDetail));
 });
