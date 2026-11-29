@@ -1,4 +1,5 @@
-import { sources, filterPermitPublication, groupPermitParcels, parcelAddress, housingPublication } from './permit-trends.js?v=10';
+import { sources, filterPermitPublication, groupPermitParcels, parcelAddress, housingPublication, permitTrendMonths } from './permit-trends.js?v=11';
+import { housingReferenceText } from './permit-housing-actions.js?v=1';
 
 const el = id => document.getElementById(`pt-${id}`);
 const status = el('status');
@@ -45,14 +46,16 @@ function actionText(row) {
   return row.actionDetail || (publication.unlinkedActions ? '행위 미확인' : '행위개요 수집 전');
 }
 
-function referenceList(refs) {
-  const details = element('details');
-  details.className = 'permit-references';
+function referenceRow(refs) {
+  const tr = element('tr');
+  const cell = element('td', '날짜 연결 미확인 · 전체 기간');
+  cell.colSpan = 3;
+  cell.className = 'permit-action-note';
   const list = element('ul');
-  for (const ref of refs) list.append(element('li', `${ref.createdDay || '생성일 미기재'} · ${ref.detail}`));
-  details.append(element('summary', `같은 지번의 행위개요 ${refs.length}건`),
-    element('p', '아래 날짜는 원본 생성일입니다. 어느 처리 기록에 해당하는지 확인되지 않아 전체 기간의 참고 자료로 표시합니다.'), list);
-  return details;
+  for (const ref of refs) list.append(element('li', housingReferenceText(ref)));
+  cell.append(list);
+  tr.append(element('td', '—'), element('td', '참고 행위'), cell);
+  return tr;
 }
 
 function renderPage() {
@@ -62,19 +65,23 @@ function renderPage() {
   el('prev').disabled = page <= 1;
   el('next').disabled = page >= last;
   el('pager').hidden = last === 1;
-  el('body').replaceChildren(...visible.flatMap(group => group.map((row, index) => {
-    const tr = element('tr');
-    if (index === 0) {
-      const cell = element('td', row.address || '—');
-      cell.rowSpan = group.length;
-      const refs = parcelReferences.get(parcelAddress(row.address));
-      if (refs) cell.append(referenceList(refs));
-      tr.append(cell);
-    }
-    const kind = sourceKey === 'housing' ? actionText(row) : row.kind;
-    for (const value of [row.day, row.stage, kind, row.use, row.area ? `${number(row.area)} ㎡` : '']) tr.append(element('td', value || '—'));
-    return tr;
-  })));
+  el('body').replaceChildren(...visible.flatMap(group => {
+    const refs = parcelReferences.get(parcelAddress(group[0].address));
+    const records = group.map(row => {
+      const tr = element('tr');
+      const kind = element('td', (sourceKey === 'housing' ? actionText(row) : row.kind) || '—');
+      if (row.permitNo) kind.append(element('small', `허가번호 ${row.permitNo}`));
+      if (row.odcloudFields?.length) kind.append(element('small', `동구 건축허가현황: ${row.odcloudFields.join('·')}`));
+      tr.append(element('td', row.day), element('td', row.stage), kind,
+        element('td', row.use || '—'), element('td', row.area ? `${number(row.area)} ㎡` : '—'));
+      return tr;
+    });
+    if (refs?.length) records.push(referenceRow(refs));
+    const address = element('td', group[0].address || '—');
+    address.rowSpan = records.length;
+    records[0].prepend(address);
+    return records;
+  }));
   if (!visible.length) {
     const tr = element('tr'), td = element('td', '해당 조건의 이력이 없습니다.');
     td.colSpan = 6;
@@ -86,25 +93,20 @@ function renderPage() {
 const number = n => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
 const colors = ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--err)', 'var(--ink-soft)', 'var(--mute)'];
 
-function renderSummary(source, previous) {
+function renderSummary(source) {
   const byStage = new Map();
   for (const { stage } of rows) {
     byStage.set(stage, (byStage.get(stage) || 0) + 1);
   }
-  const metrics = source.stages.map(([stage]) => [stage, byStage.get(stage) || 0, previous.filter(r => r.stage === stage).length, '건']);
-  el('summary').replaceChildren(...metrics.map(([label, value, prior, unit]) => {
+  el('summary').replaceChildren(...source.stages.map(([label]) => {
     const group = element('div');
     group.className = 'st-card';
     const labelNode = element('dt', label);
     labelNode.className = 'st-name';
     const total = element('dd');
     total.className = 'st-latest';
-    total.append(element('b', value == null ? '미수집' : number(value)));
-    if (value != null) total.append(element('span', unit));
-    const change = value != null && prior > 0 ? (value - prior) / prior * 100 : null;
-    const note = element('dd', change == null ? '전년 동기 비교 불가' : `전년 동기 대비 ${change > 0 ? '+' : ''}${change.toFixed(1)}%`);
-    note.className = `permit-change ${change > 0 ? 'up' : change < 0 ? 'down' : ''}`;
-    group.append(labelNode, total, note);
+    total.append(element('b', number(byStage.get(label) || 0)), element('span', '건'));
+    group.append(labelNode, total);
     return group;
   }));
 }
@@ -131,12 +133,17 @@ function bars(target, counts) {
   if (!counts.length) el(target).append(element('li', '해당 이력 없음'));
 }
 
-function trend(stages, monthCount) {
-  const series = stages.map(([label]) => ({ label, values: Array(monthCount).fill(0) }));
+function trend(stages, months) {
+  if (!months.length) {
+    el('trend').replaceChildren(element('p', '선택한 연도에 수집된 월별 이력이 없습니다.'));
+    return;
+  }
+  const monthIndex = new Map(months.map((month, index) => [month, index]));
+  const series = stages.map(([label]) => ({ label, values: Array(months.length).fill(0) }));
   const lookup = new Map(series.map(s => [s.label, s.values]));
   for (const row of rows) {
-    const values = lookup.get(row.stage), month = Number(row.day.slice(5, 7)) - 1;
-    if (values && month >= 0 && month < monthCount) values[month]++;
+    const values = lookup.get(row.stage), index = monthIndex.get(Number(row.day.slice(5, 7)));
+    if (values && index !== undefined) values[index]++;
   }
   const svg = (tag, attrs) => {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -145,7 +152,7 @@ function trend(stages, monthCount) {
   };
   const chart = svg('svg', { viewBox: '0 0 740 240', role: 'group', 'aria-label': '월별 인허가 건수 추이' });
   const max = Math.max(4, Math.ceil(Math.max(...series.flatMap(s => s.values)) / 4) * 4);
-  const x = i => 62 + 650 * i / Math.max(1, monthCount - 1);
+  const x = i => months.length === 1 ? 387 : 62 + 650 * (months[i] - months[0]) / (months.at(-1) - months[0]);
   const y = n => 199 - 180 * n / max;
   function text(label, px, py) {
     const node = svg('text', { x: px, y: py, 'text-anchor': 'middle' });
@@ -162,7 +169,13 @@ function trend(stages, monthCount) {
   const points = new Map();
   series.forEach(({ label, values }, i) => {
     const color = colors[i];
-    chart.append(svg('polyline', { points: values.map((n, j) => `${x(j)},${y(n)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': ['', '6 3', '2 3'][i] }));
+    // Do not draw across a month with no source data.
+    const segments = [];
+    values.forEach((n, j) => {
+      if (j === 0 || months[j] !== months[j - 1] + 1) segments.push([]);
+      segments.at(-1).push(`${x(j)},${y(n)}`);
+    });
+    for (const segment of segments) if (segment.length > 1) chart.append(svg('polyline', { points: segment.join(' '), fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-dasharray': ['', '6 3', '2 3'][i] }));
     values.forEach((n, j) => {
       const id = `${j}:${n}`;
       if (!points.has(id)) points.set(id, { n, j, color, labels: [] });
@@ -170,14 +183,14 @@ function trend(stages, monthCount) {
     });
     legend.append(legendItem(label, color));
   });
-  for (let i = 0; i < monthCount; i++) text(`${i + 1}월`, x(i), 224);
+  months.forEach((month, i) => text(`${month}월`, x(i), 224));
   const plot = element('div'), tip = element('div');
   plot.className = 'permit-plot';
   tip.className = 'permit-tooltip';
   tip.hidden = true;
   tip.setAttribute('aria-hidden', 'true');
   for (const { n, j, color, labels } of points.values()) {
-    const label = `${j + 1}월 · ${labels.join(' / ')} ${number(n)}건`;
+    const label = `${months[j]}월 · ${labels.join(' / ')} ${number(n)}건`;
     const dot = svg('circle', { cx: x(j), cy: y(n), r: 4, fill: color, stroke: 'var(--card)', tabindex: 0, 'aria-label': label, class: 'permit-point' });
     const show = () => {
       tip.textContent = label;
@@ -240,18 +253,17 @@ function render() {
   const year = Number(el('year').value), source = sources[sourceKey];
   const cutoff = publication.updatedAt ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(publication.updatedAt)) : today;
   const start = `${year}-01-01`, end = `${year}-12-31` < cutoff ? `${year}-12-31` : cutoff;
-  const prevStart = `${year - 1}-01-01`, prevEnd = `${year - 1}${end.slice(4)}`.replace(/-02-29$/, '-02-28');
   const matches = r => !el('dong').value || r.dong === el('dong').value;
-  rows = filterPermitPublication(publication, start, end).filter(matches);
+  const yearEvents = filterPermitPublication(publication, start, end);
+  rows = yearEvents.filter(matches);
   groups = groupPermitParcels(rows);
-  const previous = filterPermitPublication(publication, prevStart, prevEnd).filter(matches);
   const primary = source.stages[0][0], permits = rows.filter(r => r.stage === primary);
   report = { start, end, source: source.label, coverage: `마지막 정상 수집일 ${cutoff}`, dong: el('dong').value };
-  status.textContent = `${start} ~ ${end} · ${report.coverage}${publication.boundaryDate ? ` · 좌표 보완: ${publication.boundaryDate} 행정동 경계 기준` : ''}`;
+  status.textContent = `${start} ~ ${end} · ${report.coverage}`;
   el('dong-heading').textContent = `행정동별 ${primary} 현황`;
   el('breakdown').hidden = sourceKey !== 'arch';
-  renderSummary(source, previous);
-  trend(source.stages, Number(end.slice(5, 7)));
+  renderSummary(source);
+  trend(source.stages, permitTrendMonths(yearEvents, source.stages));
   if (sourceKey === 'arch') {
     useChart(permits);
     bars('kinds', countsFor(permits, 'kind'));
@@ -328,11 +340,11 @@ el('export').addEventListener('click', () => {
   const book = XLSX.utils.book_new();
   const housing = sourceKey === 'housing';
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows.map(r => ({ 일자: r.day, 행정동: r.dong, 소재지: r.address,
-    ...(housing ? { '기록 종류': r.stage, '행위 내용': actionText(r) } : { 단계: r.stage, '원본 구분': r.kind }),
+    ...(housing ? { '기록 종류': r.stage, '행위 내용': actionText(r) } : { 단계: r.stage, '원본 구분': r.kind, 허가번호: r.permitNo, '동구 건축허가현황 보강 항목': r.odcloudFields?.join(', ') }),
     주용도: r.use, [housing ? '대장 연면적(㎡)' : '연면적(㎡)']: r.area }))), '상세 이력');
   const references = groups.flatMap(([r]) => parcelReferences.get(parcelAddress(r.address)) || []);
   if (references.length) XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(references.map(ref => ({
-    소재지: ref.address, '행위개요 생성일': ref.createdDay, '미연결 행위 내용': ref.detail }))), '같은 지번 참고(전체 기간)');
+    소재지: ref.address, '행위개요 생성일': ref.createdDay, '행위 내용(날짜 연결 미확인)': ref.detail }))), '참고 행위(전체 기간)');
   XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet([{ 출처: report.source, 시작일: report.start, 종료일: report.end, 조회범위: report.coverage, 행정동: report.dong || '전체', ...(housing && { 집계기준: housingIntro }) }]), '조회 정보');
   XLSX.writeFile(book, `인허가_동향_${report.start}_${report.end}.xlsx`);
 });

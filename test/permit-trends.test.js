@@ -1,11 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectPermitDong, permitDate, permitEvents, retryPermitDongs, filterPermitPublication } from '../permit-trends.js';
+import { collectPermitDong, permitDate, permitEvents, retryPermitDongs, filterPermitPublication, permitTrendMonths, sources } from '../permit-trends.js';
 
 test('published data filters inclusively and invalid data does not look like zero results', () => {
   const events = [{ day: '2024-01-02' }, { day: '2024-01-01' }, { day: '2023-12-31' }];
   assert.deepEqual(filterPermitPublication({ version: 1, updatedAt: '2024-01-03T00:00:00Z', events }, '2024-01-01', '2024-01-02'), events.slice(0, 2));
   assert.throws(() => filterPermitPublication({ events }, '2024-01-01', '2024-01-02'));
+});
+
+test('the monthly trend uses source records rather than the refresh month or district selection', () => {
+  for (const { stages } of [sources.arch, sources.housing]) {
+    const [primary, secondary] = stages.map(([stage]) => stage);
+    const data = { version: 1, updatedAt: '2026-11-29T01:45:00Z', events: [
+      { day: '2026-10-20', stage: primary, dong: '계림2동' },
+      { day: '2026-08-01', stage: secondary, dong: '충장동' },
+      { day: '2026-08-02', stage: primary, dong: '동명동' },
+      { day: '2026-11-11', stage: '다른 단계' },
+      { day: '2025-09-10', stage: primary },
+    ] };
+    const year = filterPermitPublication(data, '2026-01-01', '2026-11-29');
+    assert.deepEqual(permitTrendMonths(year, stages), [8, 10]);
+    assert.deepEqual(permitTrendMonths([], stages), []);
+  }
 });
 
 test('only valid calendar dates qualify', () => {

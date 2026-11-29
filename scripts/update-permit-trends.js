@@ -4,7 +4,9 @@ import { sources, collectPermitDong, permitEvents } from '../permit-trends.js';
 import { unwrapGov } from '../api/_lib/govapi.js';
 import { archivePermitPublication } from './permit-snapshot.js';
 import { createPermitGeocoder } from './permit-spatial.js';
-import { linkHousingActions } from './permit-housing-actions.js';
+import { linkHousingActions } from '../permit-housing-actions.js';
+import { fetchOdcloudBuildingPermits } from '../api/_lib/archpms-odcloud.js';
+import { enrichBuildingPermits } from './permit-arch-enrichment.js';
 
 const mapping = JSON.parse(await readFile(new URL('../haengjeong.json', import.meta.url), 'utf8'));
 const dongs = [...new Set(Object.values(mapping.hdong2bjd).flat())].sort();
@@ -52,6 +54,15 @@ for (const source of Object.keys(sources)) {
     }
     const events = permitEvents(source, records, mapping, '1900-01-01', '9999-12-31');
     if (!events.length) throw new Error('공개할 이력이 없어 기존 자료를 유지합니다.');
+    if (source === 'arch' && process.env.ODCLOUD_SERVICE_KEY) {
+      try {
+        const localRows = await fetchOdcloudBuildingPermits(process.env.ODCLOUD_SERVICE_KEY);
+        const count = enrichBuildingPermits(events, localRows, records.map(r => r.row));
+        console.log(`arch: 동구 건축허가현황 보강 ${count}건`);
+      } catch (error) {
+        console.warn(`arch: 동구 건축허가현황 보강 실패 (${error.message}); 건축HUB 자료만 갱신합니다.`);
+      }
+    }
     const updatedAt = new Date().toISOString();
     const cutoff = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(updatedAt));
     let spatialMatches = 0;
